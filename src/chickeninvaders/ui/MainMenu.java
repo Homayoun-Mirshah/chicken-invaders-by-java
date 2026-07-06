@@ -1,0 +1,104 @@
+package chickeninvaders.ui;
+
+import chickeninvaders.app.GameMain;
+import chickeninvaders.util.AssetManager;
+
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.SwingConstants;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.image.BufferedImage;
+
+public class MainMenu extends JPanel {
+    private final GameMain gameMain;
+    private final BufferedImage background;
+
+    public MainMenu(GameMain gameMain) {
+        this.gameMain = gameMain;
+        this.background = AssetManager.loadImage("/assets/images/background/background.jpg");
+
+        setLayout(new BorderLayout());
+
+        add(createTitle(), BorderLayout.NORTH);
+        add(createButtonPanel(), BorderLayout.CENTER);
+    }
+
+    private JLabel createTitle() {
+        JLabel title = new JLabel("Chicken Invaders", SwingConstants.CENTER);
+        title.setFont(new Font("Arial", Font.BOLD, 42));
+        title.setForeground(Color.WHITE);
+        title.setPreferredSize(new Dimension(GameMain.WIDTH, 120));
+        return title;
+    }
+
+    private JPanel createButtonPanel() {
+        JPanel panel = new JPanel();
+        panel.setOpaque(false);
+
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JButton newGameButton = createMenuButton("New Game");
+        JButton highScoresButton = createMenuButton("High Scores");
+        JButton settingsButton = createMenuButton("Settings");
+        JButton howToPlayButton = createMenuButton("How to Play");
+        JButton exitButton = createMenuButton("Exit");
+
+        newGameButton.addActionListener(e -> showComingSoon("New Game"));
+        highScoresButton.addActionListener(e -> showComingSoon("High Scores"));
+        settingsButton.addActionListener(e -> showComingSoon("Settings"));
+        howToPlayButton.addActionListener(e -> showComingSoon("How to Play"));
+        exitButton.addActionListener(e -> gameMain.exitGame());
+
+        panel.add(newGameButton);
+        panel.add(Box.createVerticalStrut(12));
+        panel.add(highScoresButton);
+        panel.add(Box.createVerticalStrut(12));
+        panel.add(settingsButton);
+        panel.add(Box.createVerticalStrut(12));
+        panel.add(howToPlayButton);
+        panel.add(Box.createVerticalStrut(12));
+        panel.add(exitButton);
+
+        return panel;
+    }
+
+    private JButton createMenuButton(String text) {
+        JButton button = new JButton(text);
+
+        button.setAlignmentX(CENTER_ALIGNMENT);
+        button.setMaximumSize(new Dimension(220, 42));
+        button.setFont(new Font("Arial", Font.BOLD, 18));
+        button.setFocusPainted(false);
+
+        return button;
+    }
+
+    private void showComingSoon(String sectionName) {
+        JOptionPane.showMessageDialog(
+                this,
+                sectionName + " will be added in the next steps.",
+                "Coming Soon",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        if (background != null) {
+            g.drawImage(background, 0, 0, getWidth(), getHeight(), null);
+        } else {
+            g.setColor(Color.BLACK);
+            g.fillRect(0, 0, getWidth(), getHeight());
+        }
+    }
+}

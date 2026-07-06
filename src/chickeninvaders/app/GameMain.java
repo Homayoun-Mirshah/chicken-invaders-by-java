@@ -1,0 +1,45 @@
+package chickeninvaders.app;
+
+import chickeninvaders.ui.MainMenu;
+
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import java.awt.CardLayout;
+
+public class GameMain {
+    public static final int WIDTH = 800;
+    public static final int HEIGHT = 600;
+
+    public static final String MAIN_MENU = "MAIN_MENU";
+
+    private final JFrame frame;
+    private final JPanel cards;
+    private final CardLayout cardLayout;
+
+    public GameMain() {
+        frame = new JFrame("Chicken Invaders");
+
+        cardLayout = new CardLayout();
+        cards = new JPanel(cardLayout);
+
+        cards.add(new MainMenu(this), MAIN_MENU);
+
+        frame.setContentPane(cards);
+        frame.setSize(WIDTH, HEIGHT);
+        frame.setResizable(false);
+        frame.setLocationRelativeTo(null);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    }
+
+    public void showWindow() {
+        frame.setVisible(true);
+    }
+
+    public void showMainMenu() {
+        cardLayout.show(cards, MAIN_MENU);
+    }
+
+    public void exitGame() {
+        frame.dispose();
+    }
+}
