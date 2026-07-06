@@ -32,7 +32,7 @@ public final class DatabaseManager {
         String[] ddl = {
                 """
                 CREATE TABLE IF NOT EXISTS users (
-                    username TEXT PRIMARY KEY,
+                    username TEXT PRIMARY KEY NOT NULL,
                     password TEXT NOT NULL,
                     high_score INTEGER DEFAULT 0,
                     music_on INTEGER DEFAULT 1,
