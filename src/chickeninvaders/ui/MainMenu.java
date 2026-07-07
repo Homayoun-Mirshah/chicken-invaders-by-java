@@ -2,14 +2,9 @@ package chickeninvaders.ui;
 
 import chickeninvaders.app.GameMain;
 import chickeninvaders.util.AssetManager;
+import chickeninvaders.util.FontManager;
 
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.SwingConstants;
+import javax.swing.*;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -32,10 +27,17 @@ public class MainMenu extends JPanel {
     }
 
     private JLabel createTitle() {
-        JLabel title = new JLabel("Chicken Invaders", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 42));
+        JLabel title = new JLabel("<html><div style='text-align:center;'>"
+                + "CHICKEN<br>"
+                + "INVADERS<br>"
+                + "</div></html>", SwingConstants.CENTER);
+        title.setFont(FontManager.loadFont
+                ("/assets/fonts/GalacticModule-0voLR.ttf",
+                Font.ITALIC,
+                54,
+                "Arial"));
         title.setForeground(Color.WHITE);
-        title.setPreferredSize(new Dimension(GameMain.WIDTH, 120));
+        title.setPreferredSize(new Dimension(GameMain.WIDTH, 240));
         return title;
     }
 
@@ -51,7 +53,7 @@ public class MainMenu extends JPanel {
         JButton howToPlayButton = createMenuButton("How to Play");
         JButton exitButton = createMenuButton("Exit");
 
-        newGameButton.addActionListener(e -> showComingSoon("New Game"));
+        newGameButton.addActionListener(e -> gameMain.showRegisterPanel());
         highScoresButton.addActionListener(e -> showComingSoon("High Scores"));
         settingsButton.addActionListener(e -> showComingSoon("Settings"));
         howToPlayButton.addActionListener(e -> showComingSoon("How to Play"));
@@ -75,7 +77,11 @@ public class MainMenu extends JPanel {
 
         button.setAlignmentX(CENTER_ALIGNMENT);
         button.setMaximumSize(new Dimension(220, 42));
-        button.setFont(new Font("Arial", Font.BOLD, 18));
+        button.setFont(FontManager.loadFont(
+                "/assets/fonts/Siegra.ttf",
+                Font.PLAIN,
+                18,
+                "Arial"));
         button.setFocusPainted(false);
 
         return button;
