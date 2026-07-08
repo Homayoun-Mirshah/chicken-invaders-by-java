@@ -53,7 +53,7 @@ public class MainMenu extends JPanel {
         JButton howToPlayButton = createMenuButton("How to Play");
         JButton exitButton = createMenuButton("Exit");
 
-        newGameButton.addActionListener(e -> gameMain.showRegisterPanel());
+        newGameButton.addActionListener(e -> handleNewGame());
         highScoresButton.addActionListener(e -> showComingSoon("High Scores"));
         settingsButton.addActionListener(e -> showComingSoon("Settings"));
         howToPlayButton.addActionListener(e -> showComingSoon("How to Play"));
@@ -76,11 +76,11 @@ public class MainMenu extends JPanel {
         JButton button = new JButton(text);
 
         button.setAlignmentX(CENTER_ALIGNMENT);
-        button.setMaximumSize(new Dimension(220, 42));
+        button.setMaximumSize(new Dimension(260, 42));
         button.setFont(FontManager.loadFont(
                 "/assets/fonts/Siegra.ttf",
                 Font.PLAIN,
-                18,
+                24,
                 "Arial"));
         button.setFocusPainted(false);
 
@@ -105,6 +105,19 @@ public class MainMenu extends JPanel {
         } else {
             g.setColor(Color.BLACK);
             g.fillRect(0, 0, getWidth(), getHeight());
+        }
+    }
+
+    private void handleNewGame() {
+        if (gameMain.getSession().isLoggedIn()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Game screen will be added in the next steps.",
+                    "Coming Soon",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } else {
+            gameMain.showLoginPanel();
         }
     }
 }

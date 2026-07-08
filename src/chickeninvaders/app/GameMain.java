@@ -1,5 +1,6 @@
 package chickeninvaders.app;
 
+import chickeninvaders.ui.LoginPanel;
 import chickeninvaders.ui.MainMenu;
 import chickeninvaders.ui.RegisterPanel;
 
@@ -12,19 +13,23 @@ public class GameMain {
     public static final int HEIGHT = 600;
 
     public static final String MAIN_MENU = "MAIN_MENU";
+    public static final String LOGIN = "LOGIN";
     public static final String REGISTER = "REGISTER";
 
     private final JFrame frame;
     private final JPanel cards;
     private final CardLayout cardLayout;
+    private final Session session;
 
     public GameMain() {
         frame = new JFrame("Chicken Invaders");
+        session = new Session();
 
         cardLayout = new CardLayout();
         cards = new JPanel(cardLayout);
 
         cards.add(new MainMenu(this), MAIN_MENU);
+        cards.add(new LoginPanel(this), LOGIN);
         cards.add(new RegisterPanel(this), REGISTER);
 
         frame.setContentPane(cards);
@@ -38,8 +43,16 @@ public class GameMain {
         frame.setVisible(true);
     }
 
+    public Session getSession() {
+        return session;
+    }
+
     public void showMainMenu() {
         cardLayout.show(cards, MAIN_MENU);
+    }
+
+    public void showLoginPanel() {
+        cardLayout.show(cards, LOGIN);
     }
 
     public void showRegisterPanel() {
