@@ -16,6 +16,9 @@ public class MainMenu extends JPanel {
     private final GameMain gameMain;
     private final BufferedImage background;
 
+    private JLabel userStatusLabel;
+    private JButton logoutButton;
+
     public MainMenu(GameMain gameMain) {
         this.gameMain = gameMain;
         this.background = AssetManager.loadImage("/assets/images/background/background.jpg");
@@ -24,6 +27,9 @@ public class MainMenu extends JPanel {
 
         add(createTitle(), BorderLayout.NORTH);
         add(createButtonPanel(), BorderLayout.CENTER);
+        add(createUserPanel(), BorderLayout.SOUTH);
+
+        refreshUserStatus();
     }
 
     private JLabel createTitle() {
@@ -37,7 +43,7 @@ public class MainMenu extends JPanel {
                 54,
                 "Arial"));
         title.setForeground(Color.WHITE);
-        title.setPreferredSize(new Dimension(GameMain.WIDTH, 240));
+        title.setPreferredSize(new Dimension(GameMain.WIDTH, 200));
         return title;
     }
 
@@ -72,6 +78,25 @@ public class MainMenu extends JPanel {
         return panel;
     }
 
+    private JPanel createUserPanel() {
+        JPanel panel = new JPanel();
+        panel.setOpaque(false);
+
+        userStatusLabel = new JLabel("Not logged in");
+        userStatusLabel.setForeground(Color.WHITE);
+
+        logoutButton = createMenuButton("Logout");
+        logoutButton.setPreferredSize(new Dimension(160, 36));
+        logoutButton.setVisible(false);
+        logoutButton.addActionListener(e -> handleLogout());
+
+        panel.add(userStatusLabel);
+        panel.add(Box.createHorizontalStrut(15));
+        panel.add(logoutButton);
+
+        return panel;
+    }
+
     private JButton createMenuButton(String text) {
         JButton button = new JButton(text);
 
@@ -80,7 +105,7 @@ public class MainMenu extends JPanel {
         button.setFont(FontManager.loadFont(
                 "/assets/fonts/Siegra.ttf",
                 Font.PLAIN,
-                24,
+                18,
                 "Arial"));
         button.setFocusPainted(false);
 
@@ -119,5 +144,32 @@ public class MainMenu extends JPanel {
         } else {
             gameMain.showLoginPanel();
         }
+    }
+
+    private void handleLogout() {
+        gameMain.getSession().logout();
+        refreshUserStatus();
+
+        JOptionPane.showMessageDialog(
+                this,
+                "You logged out successfully.",
+                "Logout",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    public void refreshUserStatus() {
+        if (gameMain.getSession().isLoggedIn()) {
+            String username = gameMain.getSession().getCurrentUser().getUsername();
+
+            userStatusLabel.setText("Logged in as: " + username);
+            logoutButton.setVisible(true);
+        } else {
+            userStatusLabel.setText("Not logged in");
+            logoutButton.setVisible(false);
+        }
+
+        revalidate();
+        repaint();
     }
 }

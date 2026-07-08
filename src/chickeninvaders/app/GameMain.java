@@ -20,6 +20,7 @@ public class GameMain {
     private final JPanel cards;
     private final CardLayout cardLayout;
     private final Session session;
+    private final MainMenu mainMenu;
 
     public GameMain() {
         frame = new JFrame("Chicken Invaders");
@@ -28,7 +29,9 @@ public class GameMain {
         cardLayout = new CardLayout();
         cards = new JPanel(cardLayout);
 
-        cards.add(new MainMenu(this), MAIN_MENU);
+        mainMenu = new MainMenu(this);
+
+        cards.add(mainMenu, MAIN_MENU);
         cards.add(new LoginPanel(this), LOGIN);
         cards.add(new RegisterPanel(this), REGISTER);
 
@@ -48,6 +51,7 @@ public class GameMain {
     }
 
     public void showMainMenu() {
+        mainMenu.refreshUserStatus();
         cardLayout.show(cards, MAIN_MENU);
     }
 
