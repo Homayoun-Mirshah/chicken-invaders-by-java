@@ -1,6 +1,7 @@
 package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
+import chickeninvaders.entities.Plane;
 import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
 
@@ -25,6 +26,13 @@ public class GamePanel extends JPanel implements KeyListener {
     private int lives;
     private int frameCounter;
 
+    private Plane plane;
+
+    private boolean movingLeft;
+    private boolean movingRight;
+    private boolean movingUp;
+    private boolean movingDown;
+
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
         this.background = AssetManager.loadImage("/assets/images/background/background2.jpg");
@@ -41,6 +49,16 @@ public class GamePanel extends JPanel implements KeyListener {
         lives = 3;
         frameCounter = 0;
         state = GameState.RUNNING;
+
+        int planeX = GameMain.WIDTH / 2 - 35;
+        int planeY = GameMain.HEIGHT - 120;
+
+        plane = new Plane(planeX, planeY);
+
+        movingLeft = false;
+        movingRight = false;
+        movingUp = false;
+        movingDown = false;
 
         timer.start();
     }
@@ -64,6 +82,17 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         frameCounter++;
+
+        if (plane != null) {
+            plane.update(
+                    movingLeft,
+                    movingRight,
+                    movingUp,
+                    movingDown,
+                    getWidth(),
+                    getHeight()
+            );
+        }
     }
 
     @Override
@@ -71,6 +100,11 @@ public class GamePanel extends JPanel implements KeyListener {
         super.paintComponent(g);
 
         drawBackground(g);
+
+        if (plane != null) {
+            plane.draw(g);
+        }
+
         drawHud(g);
         drawTestText(g);
     }
@@ -108,14 +142,50 @@ public class GamePanel extends JPanel implements KeyListener {
 
     @Override
     public void keyPressed(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+        int keyCode = e.getKeyCode();
+
+        if (keyCode == KeyEvent.VK_ESCAPE) {
             stopGame();
             gameMain.showMainMenu();
+        }
+
+        if (keyCode == KeyEvent.VK_LEFT || keyCode == KeyEvent.VK_A) {
+            movingLeft = true;
+        }
+
+        if (keyCode == KeyEvent.VK_RIGHT || keyCode == KeyEvent.VK_D) {
+            movingRight = true;
+        }
+
+        if (keyCode == KeyEvent.VK_UP || keyCode == KeyEvent.VK_W) {
+            movingUp = true;
+        }
+
+        if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
+            movingDown = true;
         }
     }
 
     @Override
-    public void keyReleased(KeyEvent e) {}
+    public void keyReleased(KeyEvent e) {
+        int keyCode = e.getKeyCode();
+
+        if (keyCode == KeyEvent.VK_LEFT || keyCode == KeyEvent.VK_A) {
+            movingLeft = false;
+        }
+
+        if (keyCode == KeyEvent.VK_RIGHT || keyCode == KeyEvent.VK_D) {
+            movingRight = false;
+        }
+
+        if (keyCode == KeyEvent.VK_UP || keyCode == KeyEvent.VK_W) {
+            movingUp = false;
+        }
+
+        if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
+            movingDown = false;
+        }
+    }
 
     @Override
     public void keyTyped(KeyEvent e) {}
