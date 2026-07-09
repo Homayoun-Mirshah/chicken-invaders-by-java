@@ -1,11 +1,11 @@
 package chickeninvaders.app;
 
+import chickeninvaders.game.GamePanel;
 import chickeninvaders.ui.LoginPanel;
 import chickeninvaders.ui.MainMenu;
 import chickeninvaders.ui.RegisterPanel;
 
-import javax.swing.JFrame;
-import javax.swing.JPanel;
+import javax.swing.*;
 import java.awt.CardLayout;
 
 public class GameMain {
@@ -15,12 +15,15 @@ public class GameMain {
     public static final String MAIN_MENU = "MAIN_MENU";
     public static final String LOGIN = "LOGIN";
     public static final String REGISTER = "REGISTER";
+    public static final String GAME = "GAME";
 
     private final JFrame frame;
     private final JPanel cards;
     private final CardLayout cardLayout;
     private final Session session;
     private final MainMenu mainMenu;
+    private final GamePanel gamePanel;
+
 
     public GameMain() {
         frame = new JFrame("Chicken Invaders");
@@ -30,10 +33,12 @@ public class GameMain {
         cards = new JPanel(cardLayout);
 
         mainMenu = new MainMenu(this);
+        gamePanel = new GamePanel(this);
 
         cards.add(mainMenu, MAIN_MENU);
         cards.add(new LoginPanel(this), LOGIN);
         cards.add(new RegisterPanel(this), REGISTER);
+        cards.add(gamePanel, GAME);
 
         frame.setContentPane(cards);
         frame.setSize(WIDTH, HEIGHT);
@@ -43,6 +48,7 @@ public class GameMain {
     }
 
     public void showWindow() {
+        showMainMenu();
         frame.setVisible(true);
     }
 
@@ -61,6 +67,13 @@ public class GameMain {
 
     public void showRegisterPanel() {
         cardLayout.show(cards, REGISTER);
+    }
+
+    public void showGamePanel() {
+        cardLayout.show(cards, GAME);
+        gamePanel.startNewGame();
+
+        SwingUtilities.invokeLater(() -> gamePanel.requestFocusForGame());
     }
 
     public void exitGame() {

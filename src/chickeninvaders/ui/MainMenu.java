@@ -135,12 +135,7 @@ public class MainMenu extends JPanel {
 
     private void handleNewGame() {
         if (gameMain.getSession().isLoggedIn()) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Game screen will be added in the next steps.",
-                    "Coming Soon",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
+            gameMain.showGamePanel();
         } else {
             gameMain.showLoginPanel();
         }
