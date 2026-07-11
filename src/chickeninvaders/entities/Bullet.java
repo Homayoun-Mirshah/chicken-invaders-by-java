@@ -1,0 +1,53 @@
+package chickeninvaders.entities;
+
+import chickeninvaders.util.AssetManager;
+
+import java.awt.Color;
+import java.awt.Graphics;
+import java.awt.image.BufferedImage;
+
+public class Bullet {
+    private static final int WIDTH = 24;
+    private static final int HEIGHT = 60;
+    private static final int SPEED = 10;
+
+    private static final BufferedImage IMAGE =
+            AssetManager.loadImage("/assets/images/airplane/shot.png");
+
+    private int x;
+    private int y;
+
+    public Bullet(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    public void update() {
+        y -= SPEED;
+    }
+
+    public void draw(Graphics g) {
+        if (IMAGE != null) {
+            g.drawImage(IMAGE, x, y, WIDTH, HEIGHT, null);
+        } else {
+            drawSimpleBullet(g);
+        }
+    }
+
+    private void drawSimpleBullet(Graphics g) {
+        g.setColor(Color.YELLOW);
+        g.fillRoundRect(x, y, WIDTH, HEIGHT, 8, 8);
+    }
+
+    public boolean isOutOfScreen() {
+        return y + HEIGHT < 0;
+    }
+
+    public static int getWidth() {
+        return WIDTH;
+    }
+
+    public static int getHeight() {
+        return HEIGHT;
+    }
+}

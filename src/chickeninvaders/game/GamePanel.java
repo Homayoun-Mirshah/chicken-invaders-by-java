@@ -1,6 +1,7 @@
 package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
+import chickeninvaders.entities.Bullet;
 import chickeninvaders.entities.Plane;
 import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
@@ -13,11 +14,14 @@ import java.awt.Graphics;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 
 public class GamePanel extends JPanel implements KeyListener {
     private final GameMain gameMain;
     private final Timer timer;
     private final BufferedImage background;
+    private final int fireCooldown = 200;
 
     private GameState state;
 
@@ -26,12 +30,16 @@ public class GamePanel extends JPanel implements KeyListener {
     private int lives;
     private int frameCounter;
 
+    private long lastShotTime;
+
     private Plane plane;
+    private List<Bullet> bullets;
 
     private boolean movingLeft;
     private boolean movingRight;
     private boolean movingUp;
     private boolean movingDown;
+    private boolean shooting;
 
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
@@ -55,10 +63,15 @@ public class GamePanel extends JPanel implements KeyListener {
 
         plane = new Plane(planeX, planeY);
 
+        bullets = new ArrayList<>();
+
         movingLeft = false;
         movingRight = false;
         movingUp = false;
         movingDown = false;
+        shooting = false;
+
+        lastShotTime = 0;
 
         timer.start();
     }
@@ -93,6 +106,39 @@ public class GamePanel extends JPanel implements KeyListener {
                     getHeight()
             );
         }
+
+        handleShooting();
+        updateBullets();
+    }
+
+    private void handleShooting() {
+        if (!shooting || plane == null) {
+            return;
+        }
+
+        long currentTime = System.currentTimeMillis();
+
+        if (currentTime - lastShotTime < fireCooldown) {
+            return;
+        }
+
+        int bulletX = plane.getX() + plane.getWidth() / 2 - Bullet.getWidth() / 2;
+        int bulletY = plane.getY() - Bullet.getHeight() / 2;
+
+        bullets.add(new Bullet(bulletX, bulletY));
+
+        lastShotTime = currentTime;
+    }
+
+    private void updateBullets() {
+        for (int i = bullets.size() - 1; i >= 0; i--) {
+            Bullet bullet = bullets.get(i);
+            bullet.update();
+
+            if (bullet.isOutOfScreen()) {
+                bullets.remove(i);
+            }
+        }
     }
 
     @Override
@@ -100,6 +146,7 @@ public class GamePanel extends JPanel implements KeyListener {
         super.paintComponent(g);
 
         drawBackground(g);
+        drawBullets(g);
 
         if (plane != null) {
             plane.draw(g);
@@ -129,6 +176,7 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("Score: " + score, 20, 50);
         g.drawString("Level: " + level, 20, 75);
         g.drawString("Lives: " + lives, 20, 100);
+        g.drawString("Bullets: " + getBulletCount(), 20, 125);
     }
 
     private void drawTestText(Graphics g) {
@@ -138,6 +186,16 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("Game Panel is running...", 260, 280);
         g.drawString("Press ESC to return to Main Menu", 220, 320);
         g.drawString("Frames: " + frameCounter, 330, 360);
+    }
+
+    private void drawBullets(Graphics g) {
+        if (bullets == null) {
+            return;
+        }
+
+        for (Bullet bullet : bullets) {
+            bullet.draw(g);
+        }
     }
 
     @Override
@@ -164,6 +222,10 @@ public class GamePanel extends JPanel implements KeyListener {
         if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
             movingDown = true;
         }
+
+        if (keyCode == KeyEvent.VK_SPACE) {
+            shooting = true;
+        }
     }
 
     @Override
@@ -185,8 +247,20 @@ public class GamePanel extends JPanel implements KeyListener {
         if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
             movingDown = false;
         }
+
+        if (keyCode == KeyEvent.VK_SPACE) {
+            shooting = false;
+        }
     }
 
     @Override
     public void keyTyped(KeyEvent e) {}
+
+    private int getBulletCount() {
+        if (bullets == null) {
+            return 0;
+        }
+
+        return bullets.size();
+    }
 }
