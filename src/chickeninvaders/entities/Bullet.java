@@ -2,8 +2,7 @@ package chickeninvaders.entities;
 
 import chickeninvaders.util.AssetManager;
 
-import java.awt.Color;
-import java.awt.Graphics;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 
 public class Bullet {
@@ -41,6 +40,10 @@ public class Bullet {
 
     public boolean isOutOfScreen() {
         return y + HEIGHT < 0;
+    }
+
+    public Rectangle getBounds() {
+        return new Rectangle(x, y, WIDTH, HEIGHT);
     }
 
     public static int getWidth() {

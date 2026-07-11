@@ -2,6 +2,8 @@ package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
 import chickeninvaders.entities.Bullet;
+import chickeninvaders.entities.Enemy;
+import chickeninvaders.entities.NormalEnemy;
 import chickeninvaders.entities.Plane;
 import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
@@ -21,7 +23,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final GameMain gameMain;
     private final Timer timer;
     private final BufferedImage background;
-    private final int fireCooldown = 200;
+    private final int fireCooldown = 300;
 
     private GameState state;
 
@@ -34,6 +36,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private Plane plane;
     private List<Bullet> bullets;
+    private List<Enemy> enemies;
 
     private boolean movingLeft;
     private boolean movingRight;
@@ -64,6 +67,8 @@ public class GamePanel extends JPanel implements KeyListener {
         plane = new Plane(planeX, planeY);
 
         bullets = new ArrayList<>();
+        enemies = new ArrayList<>();
+        createTestEnemies();
 
         movingLeft = false;
         movingRight = false;
@@ -109,6 +114,8 @@ public class GamePanel extends JPanel implements KeyListener {
 
         handleShooting();
         updateBullets();
+        updateEnemies();
+        checkBulletEnemyCollisions();
     }
 
     private void handleShooting() {
@@ -130,6 +137,17 @@ public class GamePanel extends JPanel implements KeyListener {
         lastShotTime = currentTime;
     }
 
+    private void createTestEnemies() {
+        int startX = 120;
+        int startY = 90;
+        int gap = 70;
+
+        for (int i = 0; i < 8; i++) {
+            int enemyX = startX + i * gap;
+            enemies.add(new NormalEnemy(enemyX, startY));
+        }
+    }
+
     private void updateBullets() {
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet bullet = bullets.get(i);
@@ -141,11 +159,48 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
+    private void updateEnemies() {
+        if (enemies == null) {
+            return;
+        }
+
+        for (Enemy enemy : enemies) {
+            enemy.update();
+        }
+    }
+
+    private void checkBulletEnemyCollisions() {
+        if (bullets == null || enemies == null) {
+            return;
+        }
+
+        for (int i = bullets.size() - 1; i >= 0; i--) {
+            Bullet bullet = bullets.get(i);
+
+            for (int j = enemies.size() - 1; j >= 0; j--) {
+                Enemy enemy = enemies.get(j);
+
+                if (bullet.getBounds().intersects(enemy.getBounds())) {
+                    enemy.takeDamage(1);
+                    bullets.remove(i);
+
+                    if (enemy.isDead()) {
+                        score += enemy.getScoreValue();
+                        enemies.remove(j);
+                    }
+
+                    break;
+                }
+            }
+        }
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
 
         drawBackground(g);
+        drawEnemies(g);
         drawBullets(g);
 
         if (plane != null) {
@@ -177,6 +232,7 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("Level: " + level, 20, 75);
         g.drawString("Lives: " + lives, 20, 100);
         g.drawString("Bullets: " + getBulletCount(), 20, 125);
+        g.drawString("Enemies: " + getEnemyCount(), 20, 150);
     }
 
     private void drawTestText(Graphics g) {
@@ -195,6 +251,16 @@ public class GamePanel extends JPanel implements KeyListener {
 
         for (Bullet bullet : bullets) {
             bullet.draw(g);
+        }
+    }
+
+    private void drawEnemies(Graphics g) {
+        if (enemies == null) {
+            return;
+        }
+
+        for (Enemy enemy : enemies) {
+            enemy.draw(g);
         }
     }
 
@@ -262,5 +328,13 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         return bullets.size();
+    }
+
+    private int getEnemyCount() {
+        if (enemies == null) {
+            return 0;
+        }
+
+        return enemies.size();
     }
 }
