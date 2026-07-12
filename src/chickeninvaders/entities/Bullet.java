@@ -6,8 +6,8 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 
 public class Bullet {
-    private static final int WIDTH = 24;
-    private static final int HEIGHT = 60;
+    private static final int WIDTH = 36;
+    private static final int HEIGHT = 90;
     private static final int SPEED = 10;
 
     private static final BufferedImage IMAGE =

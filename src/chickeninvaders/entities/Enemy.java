@@ -47,6 +47,11 @@ public abstract class Enemy {
         g.drawOval(x, y, width, height);
     }
 
+    public void move(int deltaX, int deltaY) {
+        x += deltaX;
+        y += deltaY;
+    }
+
     public void takeDamage(int damage) {
         hp -= damage;
     }
@@ -55,11 +60,31 @@ public abstract class Enemy {
         return hp <= 0;
     }
 
+    public boolean isOutOfScreen(int panelHeight) {
+        return y >= panelHeight;
+    }
+
     public Rectangle getBounds() {
         return new Rectangle(x, y, width, height);
     }
 
     public int getScoreValue() {
         return scoreValue;
+    }
+
+    public int getWidth() {
+        return width;
+    }
+
+    public int getHeight() {
+        return height;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
     }
 }

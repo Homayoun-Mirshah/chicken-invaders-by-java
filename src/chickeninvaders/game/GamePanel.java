@@ -32,12 +32,15 @@ public class GamePanel extends JPanel implements KeyListener {
     private int lives;
     private int frameCounter;
 
+    private List<Bullet> bullets;
     private long lastShotTime;
 
-    private Plane plane;
-    private List<Bullet> bullets;
     private List<Enemy> enemies;
+    private int enemyDirection;
+    private int enemyHorizontalSpeed;
+    private int enemyDropDistance;
 
+    private Plane plane;
     private boolean movingLeft;
     private boolean movingRight;
     private boolean movingUp;
@@ -68,7 +71,12 @@ public class GamePanel extends JPanel implements KeyListener {
 
         bullets = new ArrayList<>();
         enemies = new ArrayList<>();
-        createTestEnemies();
+
+        enemyDirection = 1;
+        enemyHorizontalSpeed = 1;
+        enemyDropDistance = 20;
+
+        createLevelOneEnemies();
 
         movingLeft = false;
         movingRight = false;
@@ -116,6 +124,7 @@ public class GamePanel extends JPanel implements KeyListener {
         updateBullets();
         updateEnemies();
         checkBulletEnemyCollisions();
+        removeEscapedEnemies();
     }
 
     private void handleShooting() {
@@ -137,14 +146,25 @@ public class GamePanel extends JPanel implements KeyListener {
         lastShotTime = currentTime;
     }
 
-    private void createTestEnemies() {
-        int startX = 120;
-        int startY = 90;
-        int gap = 70;
+    private void createLevelOneEnemies() {
+        int rows = 5;
+        int columns = 8;
 
-        for (int i = 0; i < 8; i++) {
-            int enemyX = startX + i * gap;
-            enemies.add(new NormalEnemy(enemyX, startY));
+        int startX = 80;
+        int startY = 80;
+
+        int horizontalGap = 70;
+        int verticalGap = 60;
+
+        int enemyHp = 2;
+
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                int enemyX = startX + column * horizontalGap;
+                int enemyY = startY + row * verticalGap;
+
+                enemies.add(new NormalEnemy(enemyX, enemyY, enemyHp));
+            }
         }
     }
 
@@ -160,12 +180,51 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void updateEnemies() {
-        if (enemies == null) {
+        if (enemies == null || enemies.isEmpty()) {
             return;
         }
 
         for (Enemy enemy : enemies) {
             enemy.update();
+        }
+
+        boolean reachedEdge = false;
+
+        int leftEdge = 20;
+        int rightEdge = getWidth() - 20;
+
+        for (Enemy enemy : enemies) {
+            int nextX = enemy.getX()
+                    + enemyDirection * enemyHorizontalSpeed;
+
+            if (enemyDirection > 0
+                    && nextX + enemy.getWidth() >= rightEdge) {
+
+                reachedEdge = true;
+                break;
+            }
+
+            if (enemyDirection < 0 && nextX <= leftEdge) {
+                reachedEdge = true;
+                break;
+            }
+        }
+
+        if (reachedEdge) {
+            enemyDirection *= -1;
+
+            for (Enemy enemy : enemies) {
+                enemy.move(0, enemyDropDistance);
+            }
+
+            return;
+        }
+
+        int horizontalMovement =
+                enemyDirection * enemyHorizontalSpeed;
+
+        for (Enemy enemy : enemies) {
+            enemy.move(horizontalMovement, 0);
         }
     }
 
@@ -191,6 +250,20 @@ public class GamePanel extends JPanel implements KeyListener {
 
                     break;
                 }
+            }
+        }
+    }
+
+    private void removeEscapedEnemies() {
+        if (enemies == null || enemies.isEmpty()) {
+            return;
+        }
+
+        for (int i = enemies.size() - 1; i >= 0; i--) {
+            Enemy enemy = enemies.get(i);
+
+            if (enemy.isOutOfScreen(getHeight())) {
+                enemies.remove(i);
             }
         }
     }
