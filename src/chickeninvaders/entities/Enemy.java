@@ -6,6 +6,8 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 public abstract class Enemy {
+    private static final int REPLACEMENT_SPEED = 4;
+
     protected int x;
     protected int y;
 
@@ -17,7 +19,17 @@ public abstract class Enemy {
 
     protected BufferedImage image;
 
-    public Enemy(int x, int y, int width, int height, int hp, int scoreValue, BufferedImage image) {
+    protected Cell cell;
+    protected boolean movingToCell;
+
+
+    public Enemy(int x, int y,
+                 int width, int height,
+                 int hp, int scoreValue,
+                 BufferedImage image,
+                 Cell cell,
+                 boolean movingToCell) {
+
         this.x = x;
         this.y = y;
         this.width = width;
@@ -25,10 +37,21 @@ public abstract class Enemy {
         this.hp = hp;
         this.scoreValue = scoreValue;
         this.image = image;
+        this.cell = cell;
+        this.movingToCell = movingToCell;
     }
 
     public void update() {
-        /* TODO */
+        if (!movingToCell || cell == null) {
+            return;
+        }
+
+        x = moveTowards(x, cell.getX(), REPLACEMENT_SPEED);
+        y = moveTowards(y, cell.getY(), REPLACEMENT_SPEED);
+
+        if (x == cell.getX() && y == cell.getY()) {
+            movingToCell = false;
+        }
     }
 
     public void draw(Graphics g) {
@@ -52,6 +75,18 @@ public abstract class Enemy {
         y += deltaY;
     }
 
+    private int moveTowards(int current, int target, int speed) {
+        if (current < target) {
+            return Math.min(current + speed, target);
+        }
+
+        if (current > target) {
+            return Math.max(current - speed, target);
+        }
+
+        return current;
+    }
+
     public void takeDamage(int damage) {
         hp -= damage;
     }
@@ -62,6 +97,10 @@ public abstract class Enemy {
 
     public boolean isOutOfScreen(int panelHeight) {
         return y >= panelHeight;
+    }
+
+    public boolean isMovingToCell() {
+        return movingToCell;
     }
 
     public Rectangle getBounds() {
@@ -86,5 +125,9 @@ public abstract class Enemy {
 
     public int getY() {
         return y;
+    }
+
+    public Cell getCell() {
+        return cell;
     }
 }
