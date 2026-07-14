@@ -21,13 +21,13 @@ public class GamePanel extends JPanel implements KeyListener {
     private final Timer timer;
     private final BufferedImage background;
     private final int fireCooldown = 300;
+    private static final int ENEMY_EDGE_MARGIN = 20;
 
     private GameState state;
 
     private int score;
     private int level;
     private int lives;
-    private int frameCounter;
 
     private List<Bullet> bullets;
     private long lastShotTime;
@@ -35,8 +35,8 @@ public class GamePanel extends JPanel implements KeyListener {
     private List<Enemy> enemies;
     private List<Cell> cells;
     private int enemyDirection;
-    private int enemyHorizontalSpeed;
-    private int enemyDropDistance;
+    private LevelConfig levelConfig;
+    private double enemyMovementRemainder;
 
     private Plane plane;
     private boolean movingLeft;
@@ -57,9 +57,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
     public void startNewGame() {
         score = 0;
-        level = 1;
         lives = 3;
-        frameCounter = 0;
         state = GameState.RUNNING;
 
         int planeX = GameMain.WIDTH / 2 - 35;
@@ -71,12 +69,6 @@ public class GamePanel extends JPanel implements KeyListener {
         enemies = new ArrayList<>();
         cells = new ArrayList<>();
 
-        enemyDirection = 1;
-        enemyHorizontalSpeed = 1;
-        enemyDropDistance = 20;
-
-        createLevelOneEnemies();
-
         movingLeft = false;
         movingRight = false;
         movingUp = false;
@@ -85,7 +77,25 @@ public class GamePanel extends JPanel implements KeyListener {
 
         lastShotTime = 0;
 
+        startLevel(1);
+
         timer.start();
+    }
+
+    private void startLevel(int newLevel) {
+        level = newLevel;
+        levelConfig = LevelConfig.forLevel(level);
+
+        enemyDirection = 1;
+        enemyMovementRemainder = 0;
+
+        bullets.clear();
+        enemies.clear();
+        cells.clear();
+
+        shooting = false;
+
+        createEnemiesForCurrentLevel();
     }
 
     public void stopGame() {
@@ -106,8 +116,6 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        frameCounter++;
-
         if (plane != null) {
             plane.update(
                     movingLeft,
@@ -124,6 +132,7 @@ public class GamePanel extends JPanel implements KeyListener {
         updateEnemies();
         checkBulletEnemyCollisions();
         removeEscapedEnemies();
+        checkLevelComplete();
     }
 
     private void handleShooting() {
@@ -145,7 +154,7 @@ public class GamePanel extends JPanel implements KeyListener {
         lastShotTime = currentTime;
     }
 
-    private void createLevelOneEnemies() {
+    private void createEnemiesForCurrentLevel() {
         int rows = 5;
         int columns = 8;
 
@@ -155,33 +164,65 @@ public class GamePanel extends JPanel implements KeyListener {
         int horizontalGap = 70;
         int verticalGap = 60;
 
-        int enemyHp = 2;
-        int initialCellCounter = 2;
-
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
                 int enemyX = startX + column * horizontalGap;
                 int enemyY = startY + row * verticalGap;
+
+                EnemyType enemyType = chooseEnemyType(row, column);
 
                 Cell cell = new Cell(
                         row,
                         column,
                         enemyX,
                         enemyY,
-                        initialCellCounter
+                        enemyType,
+                        levelConfig.getInitialCellCounter()
                 );
 
                 cells.add(cell);
 
-                enemies.add(new NormalEnemy(
-                        enemyX,
-                        enemyY,
-                        enemyHp,
-                        cell,
-                        false
-                ));
+                enemies.add(
+                        createEnemyForCell(
+                                cell,
+                                enemyX,
+                                enemyY,
+                                false
+                        )
+                );
             }
         }
+    }
+
+    private EnemyType chooseEnemyType(int row, int column) {
+        if (level == 2 && (row + column) % 2 != 0) {
+            return EnemyType.FAST;
+        }
+
+        return EnemyType.NORMAL;
+    }
+
+    private Enemy createEnemyForCell(Cell cell,
+                                     int x, int y,
+                                     boolean movingToCell) {
+
+        if (cell.getEnemyType() == EnemyType.FAST) {
+            return new FastEnemy(
+                    x,
+                    y,
+                    1,
+                    cell,
+                    movingToCell
+            );
+        }
+
+        return new NormalEnemy(
+                x,
+                y,
+                2,
+                cell,
+                movingToCell
+        );
     }
 
     private Enemy createReplacementEnemy(Cell cell) {
@@ -190,17 +231,15 @@ public class GamePanel extends JPanel implements KeyListener {
         if (Math.random() < 0.5) {
             spawnX = 0;
         } else {
-            spawnX = getWidth() - NormalEnemy.getDefaultWidth();
+            spawnX = getWidth() - cell.getWidth();
         }
 
         int spawnY = 0;
-        int enemyHp = 2;
 
-        return new NormalEnemy(
+        return createEnemyForCell(
+                cell,
                 spawnX,
                 spawnY,
-                enemyHp,
-                cell,
                 true
         );
     }
@@ -222,46 +261,48 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        boolean reachedEdge = false;
-
-        int leftEdge = 20;
-        int rightEdge = getWidth() - 20;
-
-        for (Cell cell : cells) {
-            int nextX = cell.getX()
-                    + enemyDirection * enemyHorizontalSpeed;
-
-            if (enemyDirection > 0
-                    && nextX + NormalEnemy.getDefaultWidth() >= rightEdge) {
-
-                reachedEdge = true;
-                break;
-            }
-
-            if (enemyDirection < 0 && nextX <= leftEdge) {
-                reachedEdge = true;
-                break;
-            }
-        }
+        enemyMovementRemainder += levelConfig.getHorizontalSpeed();
+        int movementPixels = (int) enemyMovementRemainder;
+        enemyMovementRemainder -= movementPixels;
 
         int horizontalMovement = 0;
         int verticalMovement = 0;
 
-        if (reachedEdge) {
-            enemyDirection *= -1;
-            verticalMovement = enemyDropDistance;
-        } else {
-            horizontalMovement =
-                    enemyDirection * enemyHorizontalSpeed;
-        }
+        if (movementPixels > 0) {
+            boolean reachedEdge = false;
 
-        for (Cell cell : cells) {
-            cell.move(horizontalMovement, verticalMovement);
-        }
+            int rightEdge = getWidth() - ENEMY_EDGE_MARGIN;
 
-        for (Enemy enemy : enemies) {
-            if (!enemy.isMovingToCell()) {
-                enemy.move(horizontalMovement, verticalMovement);
+            for (Cell cell : cells) {
+                int nextX = cell.getX() + enemyDirection * movementPixels;
+
+                if (enemyDirection > 0 && nextX + cell.getWidth() >= rightEdge) {
+
+                    reachedEdge = true;
+                    break;
+                }
+
+                if (enemyDirection < 0 && nextX <= ENEMY_EDGE_MARGIN) {
+                    reachedEdge = true;
+                    break;
+                }
+            }
+
+            if (reachedEdge) {
+                enemyDirection *= -1;
+                verticalMovement = levelConfig.getDropDistance();
+            } else {
+                horizontalMovement = enemyDirection * movementPixels;
+            }
+
+            for (Cell cell : cells) {
+                cell.move(horizontalMovement, verticalMovement);
+            }
+
+            for (Enemy enemy : enemies) {
+                if (!enemy.isMovingToCell()) {
+                    enemy.move(horizontalMovement, verticalMovement);
+                }
             }
         }
 
@@ -332,6 +373,16 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
+    private void checkLevelComplete() {
+        if (level == 1
+                && cells != null
+                && cells.isEmpty()) {
+
+            score += 200;
+            startLevel(2);
+        }
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -345,7 +396,6 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         drawHud(g);
-        drawTestText(g);
     }
 
     private void drawBackground(Graphics g) {
@@ -371,15 +421,6 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("Bullets: " + getBulletCount(), 20, 125);
         g.drawString("Enemies: " + getEnemyCount(), 20, 150);
         g.drawString("Cells: " + getCellCount(), 20, 175);
-    }
-
-    private void drawTestText(Graphics g) {
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("Arial", Font.BOLD, 22));
-
-        g.drawString("Game Panel is running...", 260, 280);
-        g.drawString("Press ESC to return to Main Menu", 220, 320);
-        g.drawString("Frames: " + frameCounter, 330, 360);
     }
 
     private void drawBullets(Graphics g) {

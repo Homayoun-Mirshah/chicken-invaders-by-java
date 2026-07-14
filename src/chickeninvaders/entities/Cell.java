@@ -3,17 +3,23 @@ package chickeninvaders.entities;
 public class Cell {
     private final int row;
     private final int column;
+    private final EnemyType enemyType;
 
     private int x;
     private int y;
 
     private int remainingEnemies;
 
-    public Cell(int row, int column, int x, int y, int remainingEnemies) {
+    public Cell(int row, int column,
+                int x, int y,
+                EnemyType enemyType,
+                int remainingEnemies) {
+
         this.row = row;
         this.column = column;
         this.x = x;
         this.y = y;
+        this.enemyType = enemyType;
         this.remainingEnemies = remainingEnemies;
     }
 
@@ -54,5 +60,17 @@ public class Cell {
 
     public int getRemainingEnemies() {
         return remainingEnemies;
+    }
+
+    public EnemyType getEnemyType() {
+        return enemyType;
+    }
+
+    public int getWidth() {
+        return enemyType.getWidth();
+    }
+
+    public int getHeight() {
+        return enemyType.getHeight();
     }
 }

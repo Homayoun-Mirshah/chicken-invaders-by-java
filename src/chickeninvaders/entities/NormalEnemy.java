@@ -27,8 +27,4 @@ public class NormalEnemy extends Enemy {
                 movingToCell
         );
     }
-
-    public static int getDefaultWidth() {
-        return WIDTH;
-    }
 }
