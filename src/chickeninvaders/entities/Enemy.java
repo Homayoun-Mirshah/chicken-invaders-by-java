@@ -6,7 +6,7 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 public abstract class Enemy {
-    private static final int REPLACEMENT_SPEED = 4;
+    private static final int CELL_ENTRY_SPEED = 4;
 
     protected int x;
     protected int y;
@@ -46,8 +46,8 @@ public abstract class Enemy {
             return;
         }
 
-        x = moveTowards(x, cell.getX(), REPLACEMENT_SPEED);
-        y = moveTowards(y, cell.getY(), REPLACEMENT_SPEED);
+        x = moveTowards(x, cell.getX(), CELL_ENTRY_SPEED);
+        y = moveTowards(y, cell.getY(), CELL_ENTRY_SPEED);
 
         if (x == cell.getX() && y == cell.getY()) {
             movingToCell = false;
