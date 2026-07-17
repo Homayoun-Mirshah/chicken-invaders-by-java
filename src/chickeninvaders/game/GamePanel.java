@@ -21,6 +21,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private static final long LEVEL_INTRO_FADE_DURATION = 700;
     private static final long PLANE_BLINK_DURATION = 3000;
     private static final long PLANE_BLINK_INTERVAL = 120;
+    private static final long RESUME_COUNTDOWN_DURATION = 3000;
 
     private final GameMain gameMain;
     private final Timer timer;
@@ -28,11 +29,13 @@ public class GamePanel extends JPanel implements KeyListener {
     private final int fireCooldown = 300;
 
     private GameState state;
-
+    private GameState stateBeforePause;
     private PlaneState planeState;
 
     private long levelIntroStartTime;
     private long planeBlinkStartTime;
+    private long pauseStartTime;
+    private long resumeCountdownStartTime;
 
     private int score;
     private int level;
@@ -141,6 +144,11 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
+        if (state == GameState.RESUME_COUNTDOWN) {
+            updateResumeCountdown();
+            return;
+        }
+
         updatePlaneState();
 
         if (state == GameState.GAME_OVER) {
@@ -223,7 +231,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private void updatePlaneState() {
         if (planeState == PlaneState.EXPLODING
                 && activeExplosion != null
-                && activeExplosion.isFinished()) {
+                && activeExplosion.isFinished(System.currentTimeMillis())) {
 
             if (activeExplosion.isFinalExplosion()) {
                 activeExplosion = null;
@@ -682,7 +690,7 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         if (activeExplosion != null) {
-            activeExplosion.draw(g);
+            activeExplosion.draw(g, getVisualTime());
         }
 
         drawHud(g);
@@ -693,6 +701,14 @@ public class GamePanel extends JPanel implements KeyListener {
 
         if (state == GameState.GAME_OVER) {
             drawGameOver(g);
+        }
+
+        if (state == GameState.PAUSED) {
+            drawPauseScreen(g);
+        }
+
+        if (state == GameState.RESUME_COUNTDOWN) {
+            drawResumeCountdown(g);
         }
     }
 
@@ -872,13 +888,95 @@ public class GamePanel extends JPanel implements KeyListener {
         g.setFont(oldFont);
     }
 
+    private void drawPauseScreen(Graphics g) {
+        g.setColor(new Color(0, 0, 0, 170));
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        String title = "PAUSED";
+        String message = "Press P to continue";
+
+        Font oldFont = g.getFont();
+
+        g.setColor(Color.WHITE);
+        g.setFont(FontManager.loadFont
+                ("/assets/fonts/Sarpanch-Bold.ttf",
+                Font.ITALIC,
+                44,
+                "Arial"));
+
+        int titleX = (getWidth() - g.getFontMetrics().stringWidth(title)) / 2;
+        int titleY = getHeight() / 2;
+
+        g.drawString(title, titleX, titleY);
+
+        g.setFont(FontManager.loadFont
+                ("/assets/fonts/Sarpanch-Bold.ttf",
+                Font.ITALIC,
+                18,
+                "Arial"));
+
+        int messageX = (getWidth() - g.getFontMetrics().stringWidth(message)) / 2;
+
+        g.drawString(
+                message,
+                messageX,
+                getHeight() / 2 + 45
+        );
+
+        g.setFont(oldFont);
+    }
+
+    private void drawResumeCountdown(Graphics g) {
+        long elapsedTime = System.currentTimeMillis() - resumeCountdownStartTime;
+
+        int countdownNumber;
+
+        if (elapsedTime < 1000) {
+            countdownNumber = 3;
+        } else if (elapsedTime < 2000) {
+            countdownNumber = 2;
+        } else {
+            countdownNumber = 1;
+        }
+
+        g.setColor(new Color(0, 0, 0, 140));
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        String numberText = String.valueOf(countdownNumber);
+        Font oldFont = g.getFont();
+
+        g.setFont(FontManager.loadFont
+                ("/assets/fonts/Sarpanch-Bold.ttf",
+                        Font.ITALIC,
+                        90,
+                        "Arial"));
+
+        g.setColor(Color.WHITE);
+
+        int numberX = (getWidth() - g.getFontMetrics().stringWidth(numberText)) / 2;
+        int numberY = getHeight() / 2 + g.getFontMetrics().getAscent() / 3;
+
+        g.drawString(numberText, numberX, numberY);
+        g.setFont(oldFont);
+    }
+
     @Override
     public void keyPressed(KeyEvent e) {
         int keyCode = e.getKeyCode();
 
+        if (keyCode == KeyEvent.VK_P) {
+            togglePause();
+            return;
+        }
+
         if (keyCode == KeyEvent.VK_ESCAPE) {
             stopGame();
             gameMain.showMainMenu();
+            return;
+        }
+
+        if (state == GameState.PAUSED) {
+            return;
         }
 
         if (keyCode == KeyEvent.VK_LEFT || keyCode == KeyEvent.VK_A) {
@@ -969,8 +1067,13 @@ public class GamePanel extends JPanel implements KeyListener {
             return false;
         }
 
+        if (state == GameState.PAUSED
+                || state == GameState.RESUME_COUNTDOWN) {
+            return true;
+        }
+
         if (planeState == PlaneState.BLINKING) {
-            long elapsedTime = System.currentTimeMillis() - planeBlinkStartTime;
+            long elapsedTime = getVisualTime() - planeBlinkStartTime;
             long blinkNumber = elapsedTime / PLANE_BLINK_INTERVAL;
 
             return blinkNumber % 2 == 0;
@@ -979,11 +1082,94 @@ public class GamePanel extends JPanel implements KeyListener {
         if (planeState == PlaneState.EXPLODING
                 && activeExplosion != null
                 && activeExplosion.isFinalExplosion()
-                && activeExplosion.isFadeInFinished()) {
-
+                && activeExplosion.isFadeInFinished(getVisualTime())) {
             return false;
         }
 
         return true;
+    }
+
+    private void togglePause() {
+        if (state == GameState.GAME_OVER
+                || state == GameState.WIN) {
+            return;
+        }
+
+        if (state == GameState.PAUSED) {
+            startResumeCountdown();
+            return;
+        }
+
+        if (state == GameState.RESUME_COUNTDOWN) {
+            return;
+        }
+
+        pauseGame();
+    }
+
+    private void pauseGame() {
+        stateBeforePause = state;
+        pauseStartTime = System.currentTimeMillis();
+
+        state = GameState.PAUSED;
+
+        clearMovementKeys();
+        shooting = false;
+
+        timer.stop();
+        repaint();
+    }
+
+    private void startResumeCountdown() {
+        resumeCountdownStartTime =
+                System.currentTimeMillis();
+
+        state = GameState.RESUME_COUNTDOWN;
+
+        timer.start();
+        repaint();
+    }
+
+    private void updateResumeCountdown() {
+        long currentTime = System.currentTimeMillis();
+        long elapsedTime = currentTime - resumeCountdownStartTime;
+
+        if (elapsedTime < RESUME_COUNTDOWN_DURATION) {
+            return;
+        }
+
+        long totalFrozenTime = currentTime - pauseStartTime;
+
+        shiftGameTimes(totalFrozenTime);
+
+        state = stateBeforePause;
+    }
+
+    private void shiftGameTimes(long pausedTime) {
+        levelIntroStartTime += pausedTime;
+        lastShotTime += pausedTime;
+        lastEggDropTime += pausedTime;
+        planeBlinkStartTime += pausedTime;
+
+        if (activeExplosion != null) {
+            activeExplosion.addPausedTime(pausedTime);
+        }
+    }
+
+    private long getVisualTime() {
+        if (state == GameState.PAUSED
+                || state == GameState.RESUME_COUNTDOWN) {
+
+            return pauseStartTime;
+        }
+
+        return System.currentTimeMillis();
+    }
+
+    private void clearMovementKeys() {
+        movingLeft = false;
+        movingRight = false;
+        movingUp = false;
+        movingDown = false;
     }
 }

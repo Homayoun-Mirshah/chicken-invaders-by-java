@@ -7,6 +7,8 @@ import chickeninvaders.ui.RegisterPanel;
 
 import javax.swing.*;
 import java.awt.CardLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class GameMain {
     public static final int WIDTH = 800;
@@ -45,6 +47,15 @@ public class GameMain {
         frame.setResizable(false);
         frame.setLocationRelativeTo(null);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        frame.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowGainedFocus(WindowEvent e) {
+                if (gamePanel.isShowing()) {
+                    SwingUtilities.invokeLater(gamePanel::requestFocusForGame);
+                }
+            }
+        });
     }
 
     public void showWindow() {
@@ -73,7 +84,7 @@ public class GameMain {
         cardLayout.show(cards, GAME);
         gamePanel.startNewGame();
 
-        SwingUtilities.invokeLater(() -> gamePanel.requestFocusForGame());
+        SwingUtilities.invokeLater(gamePanel::requestFocusForGame);
     }
 
     public void exitGame() {

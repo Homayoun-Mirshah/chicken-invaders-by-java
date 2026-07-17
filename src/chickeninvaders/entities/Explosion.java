@@ -31,7 +31,8 @@ public class Explosion {
     private final long fadeOutDuration;
 
     private final boolean finalExplosion;
-    private final long startTime;
+
+    private long startTime;
 
     private Explosion(BufferedImage image,
                       int centerX,
@@ -84,8 +85,8 @@ public class Explosion {
         );
     }
 
-    public void draw(Graphics g) {
-        float alpha = calculateAlpha();
+    public void draw(Graphics g, long currentTime) {
+        float alpha = calculateAlpha(currentTime);
 
         Graphics2D g2 = (Graphics2D) g.create();
 
@@ -116,51 +117,47 @@ public class Explosion {
         g2.dispose();
     }
 
-    private float calculateAlpha() {
-        long elapsedTime =
-                System.currentTimeMillis() - startTime;
+    private float calculateAlpha(long currentTime) {
+        long elapsedTime = currentTime - startTime;
 
         if (elapsedTime < fadeInDuration) {
             return (float) elapsedTime / fadeInDuration;
         }
 
-        long fadeOutStart =
-                fadeInDuration + visibleDuration;
+        long fadeOutStart = fadeInDuration + visibleDuration;
 
         if (elapsedTime < fadeOutStart) {
             return 1.0f;
         }
 
-        long fadeOutElapsed =
-                elapsedTime - fadeOutStart;
+        long fadeOutElapsed = elapsedTime - fadeOutStart;
 
         if (fadeOutElapsed < fadeOutDuration) {
-            return 1.0f
-                    - (float) fadeOutElapsed
-                    / fadeOutDuration;
+            return 1.0f - (float) fadeOutElapsed / fadeOutDuration;
         }
 
         return 0.0f;
     }
 
-    public boolean isFadeInFinished() {
-        long elapsedTime =
-                System.currentTimeMillis() - startTime;
+    public boolean isFadeInFinished(long currentTime) {
+        long elapsedTime = currentTime - startTime;
 
         return elapsedTime >= fadeInDuration;
     }
 
-    public boolean isFinished() {
-        long totalDuration =
-                fadeInDuration
+    public boolean isFinished(long currentTime) {
+        long totalDuration = fadeInDuration
                         + visibleDuration
                         + fadeOutDuration;
 
-        return System.currentTimeMillis() - startTime
-                >= totalDuration;
+        return currentTime - startTime >= totalDuration;
     }
 
     public boolean isFinalExplosion() {
         return finalExplosion;
+    }
+
+    public void addPausedTime(long pausedTime) {
+        startTime += pausedTime;
     }
 }
