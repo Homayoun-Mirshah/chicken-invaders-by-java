@@ -18,8 +18,6 @@ public class GamePanel extends JPanel implements KeyListener {
     private static final int ENEMY_EDGE_MARGIN = 20;
     private static final long LEVEL_INTRO_DURATION = 2500;
     private static final long LEVEL_INTRO_FADE_DURATION = 700;
-    private static final long PLANE_BLINK_DURATION = 3000;
-    private static final long PLANE_BLINK_INTERVAL = 120;
     private static final long RESUME_COUNTDOWN_DURATION = 3000;
 
     private final GameMain gameMain;
@@ -27,19 +25,17 @@ public class GamePanel extends JPanel implements KeyListener {
     private final BufferedImage background;
     private final GameClock clock;
     private final InputState inputState;
+    private final PlayerManager playerManager;
     private final int fireCooldown = 300;
 
     private GameState state;
     private GameState stateBeforePause;
-    private PlaneState planeState;
 
     private long levelIntroStartTime;
-    private long planeBlinkStartTime;
     private long resumeCountdownStartTime;
 
     private int score;
     private int level;
-    private int lives;
 
     private List<Bullet> bullets;
     private long lastShotTime;
@@ -53,13 +49,16 @@ public class GamePanel extends JPanel implements KeyListener {
     private LevelConfig levelConfig;
     private double enemyMovementFraction;
 
-    private Plane plane;
-    private Explosion activeExplosion;
-
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
+
         this.clock = new GameClock();
         this.inputState = new InputState();
+
+        this.playerManager = new PlayerManager(
+                clock,
+                inputState
+        );
 
         this.background = AssetManager.loadImage(
                 "/assets/images/background/background2.jpg"
@@ -73,26 +72,16 @@ public class GamePanel extends JPanel implements KeyListener {
 
     public void startNewGame() {
         clock.reset();
+        inputState.clear();
 
         score = 0;
-        lives = 3;
-        //state = GameState.RUNNING;
 
-        int planeX = GameMain.WIDTH / 2 - 35;
-        int planeY = GameMain.HEIGHT - 120;
-
-        plane = new Plane(planeX, planeY);
-
-        planeState = PlaneState.NORMAL;
-        activeExplosion = null;
-        planeBlinkStartTime = 0;
+        playerManager.startNewGame(GameMain.WIDTH, GameMain.HEIGHT);
 
         bullets = new ArrayList<>();
         enemies = new ArrayList<>();
         cells = new ArrayList<>();
         eggs = new ArrayList<>();
-
-        inputState.clear();
 
         lastShotTime = 0;
 
@@ -148,13 +137,13 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        updatePlaneState();
+        playerManager.update(getWidth(), getHeight());
 
-        if (state == GameState.GAME_OVER) {
+        if (playerManager.isDead()) {
+            state = GameState.GAME_OVER;
+            timer.stop();
             return;
         }
-
-        updatePlane();
 
         if (state == GameState.LEVEL_INTRO) {
             updateLevelIntro();
@@ -170,7 +159,7 @@ public class GamePanel extends JPanel implements KeyListener {
             checkBulletEnemyCollisions();
             checkEnemyPlaneCollisions();
 
-            if (planeState != PlaneState.EXPLODING) {
+            if (!playerManager.isExploding()) {
                 checkLevelComplete();
             }
 
@@ -194,27 +183,10 @@ public class GamePanel extends JPanel implements KeyListener {
 
             removeEscapedEnemies();
 
-            if (planeState != PlaneState.EXPLODING) {
+            if (!playerManager.isExploding()) {
                 checkLevelComplete();
             }
         }
-    }
-
-    private void updatePlane() {
-        if (plane == null
-                || planeState == PlaneState.EXPLODING
-                || planeState == PlaneState.DEAD) {
-            return;
-        }
-
-        plane.update(
-                inputState.isMovingLeft(),
-                inputState.isMovingRight(),
-                inputState.isMovingUp(),
-                inputState.isMovingDown(),
-                getWidth(),
-                getHeight()
-        );
     }
 
     private void updateLevelIntro() {
@@ -226,38 +198,8 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
-    private void updatePlaneState() {
-        long currentTime = clock.now();
-
-        if (planeState == PlaneState.EXPLODING
-                && activeExplosion != null
-                && activeExplosion.isFinished(currentTime)) {
-
-            if (activeExplosion.isFinalExplosion()) {
-                activeExplosion = null;
-                planeState = PlaneState.DEAD;
-                state = GameState.GAME_OVER;
-                timer.stop();
-                return;
-            }
-
-            activeExplosion = null;
-
-            planeState = PlaneState.BLINKING;
-            planeBlinkStartTime = currentTime;
-        }
-
-        if (planeState == PlaneState.BLINKING) {
-            long elapsedTime = currentTime - planeBlinkStartTime;
-
-            if (elapsedTime >= PLANE_BLINK_DURATION) {
-                planeState = PlaneState.NORMAL;
-            }
-        }
-    }
-
     private void handleShooting() {
-        if (!inputState.isShooting() || plane == null || !canPlaneShoot()) {
+        if (!inputState.isShooting() || !playerManager.canShoot()) {
             return;
         }
 
@@ -267,8 +209,8 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        int bulletX = plane.getX() + plane.getWidth() / 2 - Bullet.getWidth() / 2;
-        int bulletY = plane.getY() - Bullet.getHeight() / 2;
+        int bulletX = playerManager.getCenterX() - Bullet.getWidth() / 2;
+        int bulletY = playerManager.getTopY() - Bullet.getHeight() / 2;
 
         bullets.add(new Bullet(bulletX, bulletY));
 
@@ -553,80 +495,43 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void checkEggPlaneCollisions() {
-        if (eggs == null
-                || plane == null
-                || !canPlaneBeHit()) {
+        if (eggs == null || !playerManager.canBeHit()) {
             return;
         }
+
+        Rectangle playerBounds = playerManager.getBounds();
 
         for (int i = eggs.size() - 1; i >= 0; i--) {
             Egg egg = eggs.get(i);
 
-            if (egg.getBounds().intersects(
-                    plane.getBounds())) {
-
+            if (egg.getBounds().intersects(playerBounds)) {
                 eggs.remove(i);
-                hitPlane();
+                playerManager.hit();
                 return;
             }
         }
     }
 
     private void checkEnemyPlaneCollisions() {
-        if (enemies == null
-                || plane == null
-                || !canPlaneBeHit()) {
+        if (enemies == null || !playerManager.canBeHit()) {
             return;
         }
+
+        Rectangle playerBounds = playerManager.getBounds();
 
         for (int i = enemies.size() - 1; i >= 0; i--) {
             Enemy enemy = enemies.get(i);
 
-            if (enemy.getBounds().intersects(
-                    plane.getBounds())) {
+            if (enemy.getBounds().intersects(playerBounds)) {
 
                 if (!enemy.isBoss()) {
                     defeatEnemy(i, false);
                 }
 
-                hitPlane();
+                playerManager.hit();
                 return;
             }
         }
-    }
-
-    private void hitPlane() {
-        if (!canPlaneBeHit() || plane == null) {
-            return;
-        }
-
-        lives--;
-        inputState.setShooting(false);
-
-        int explosionCenterX = plane.getX() + plane.getWidth() / 2;
-        int explosionCenterY = plane.getY() + plane.getHeight() / 2;
-
-        long currentTime = clock.now();
-
-        if (lives <= 0) {
-            lives = 0;
-
-            activeExplosion =
-                    Explosion.createFinal(
-                            explosionCenterX,
-                            explosionCenterY,
-                            currentTime
-                    );
-        } else {
-            activeExplosion =
-                    Explosion.createNormal(
-                            explosionCenterX,
-                            explosionCenterY,
-                            currentTime
-                    );
-        }
-
-        planeState = PlaneState.EXPLODING;
     }
 
     private void defeatEnemy(int enemyIndex,
@@ -698,13 +603,10 @@ public class GamePanel extends JPanel implements KeyListener {
         drawBullets(g);
         drawEggs(g);
 
-        if (shouldDrawPlane()) {
-            plane.draw(g);
-        }
+        boolean forcePlayerVisible = state == GameState.PAUSED
+                || state == GameState.RESUME_COUNTDOWN;
 
-        if (activeExplosion != null) {
-            activeExplosion.draw(g, clock.now());
-        }
+        playerManager.draw(g, forcePlayerVisible);
 
         drawHud(g);
 
@@ -744,7 +646,7 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("User: " + username, 20, 25);
         g.drawString("Score: " + score, 20, 50);
         g.drawString("Level: " + level, 20, 75);
-        g.drawString("Lives: " + lives, 20, 100);
+        g.drawString("Lives: " + playerManager.getLives(), 20, 100);
         g.drawString("Bullets: " + getBulletCount(), 20, 125);
         g.drawString("Enemies: " + getEnemyCount(), 20, 150);
         g.drawString("Cells: " + getCellCount(), 20, 175);
@@ -1029,46 +931,6 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         return cells.size();
-    }
-
-    private boolean canPlaneBeHit() {
-        return planeState == PlaneState.NORMAL;
-    }
-
-    private boolean canPlaneShoot() {
-        return planeState == PlaneState.NORMAL
-                || planeState == PlaneState.BLINKING;
-    }
-
-    private boolean shouldDrawPlane() {
-        if (plane == null
-                || planeState == PlaneState.DEAD) {
-            return false;
-        }
-
-        if (state == GameState.PAUSED
-                || state == GameState.RESUME_COUNTDOWN) {
-            return true;
-        }
-
-        long currentTime = clock.now();
-
-        if (planeState == PlaneState.BLINKING) {
-            long elapsedTime = currentTime - planeBlinkStartTime;
-            long blinkNumber = elapsedTime / PLANE_BLINK_INTERVAL;
-
-            return blinkNumber % 2 == 0;
-        }
-
-        if (planeState == PlaneState.EXPLODING
-                && activeExplosion != null
-                && activeExplosion.isFinalExplosion()
-                && activeExplosion.isFadeInFinished(currentTime)) {
-
-            return false;
-        }
-
-        return true;
     }
 
     private void togglePause() {
