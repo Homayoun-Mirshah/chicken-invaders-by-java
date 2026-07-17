@@ -26,6 +26,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final GameMain gameMain;
     private final Timer timer;
     private final BufferedImage background;
+    private final GameClock clock;
     private final int fireCooldown = 300;
 
     private GameState state;
@@ -34,7 +35,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private long levelIntroStartTime;
     private long planeBlinkStartTime;
-    private long pauseStartTime;
     private long resumeCountdownStartTime;
 
     private int score;
@@ -63,7 +63,10 @@ public class GamePanel extends JPanel implements KeyListener {
 
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
-        this.background = AssetManager.loadImage("/assets/images/background/background2.jpg");
+        this.clock = new GameClock();
+        this.background = AssetManager.loadImage(
+                "/assets/images/background/background2.jpg"
+        );
 
         setFocusable(true);
         addKeyListener(this);
@@ -72,6 +75,8 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     public void startNewGame() {
+        clock.reset();
+
         score = 0;
         lives = 3;
         //state = GameState.RUNNING;
@@ -120,7 +125,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
         createEnemiesForCurrentLevel();
 
-        levelIntroStartTime = System.currentTimeMillis();
+        levelIntroStartTime = clock.now();
         state = GameState.LEVEL_INTRO;
     }
 
@@ -177,8 +182,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
             if (state == GameState.LEVEL_ENTERING && initialEntranceFinished()) {
                 state = GameState.RUNNING;
-                lastEggDropTime =
-                        System.currentTimeMillis();
+                lastEggDropTime = clock.now();
             }
 
             return;
@@ -220,7 +224,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void updateLevelIntro() {
-        long currentTime = System.currentTimeMillis();
+        long currentTime = clock.now();
         long elapsedTime = currentTime - levelIntroStartTime;
 
         if (elapsedTime >= LEVEL_INTRO_DURATION) {
@@ -229,9 +233,11 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void updatePlaneState() {
+        long currentTime = clock.now();
+
         if (planeState == PlaneState.EXPLODING
                 && activeExplosion != null
-                && activeExplosion.isFinished(System.currentTimeMillis())) {
+                && activeExplosion.isFinished(currentTime)) {
 
             if (activeExplosion.isFinalExplosion()) {
                 activeExplosion = null;
@@ -244,11 +250,11 @@ public class GamePanel extends JPanel implements KeyListener {
             activeExplosion = null;
 
             planeState = PlaneState.BLINKING;
-            planeBlinkStartTime = System.currentTimeMillis();
+            planeBlinkStartTime = currentTime;
         }
 
         if (planeState == PlaneState.BLINKING) {
-            long elapsedTime = System.currentTimeMillis() - planeBlinkStartTime;
+            long elapsedTime = currentTime - planeBlinkStartTime;
 
             if (elapsedTime >= PLANE_BLINK_DURATION) {
                 planeState = PlaneState.NORMAL;
@@ -257,11 +263,11 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void handleShooting() {
-        if (!shooting || plane == null) {
+        if (!shooting || plane == null || !canPlaneShoot()) {
             return;
         }
 
-        long currentTime = System.currentTimeMillis();
+        long currentTime = clock.now();
 
         if (currentTime - lastShotTime < fireCooldown) {
             return;
@@ -280,7 +286,7 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        long currentTime = System.currentTimeMillis();
+        long currentTime = clock.now();
 
         if (currentTime - lastEggDropTime < levelConfig.getEggDropInterval()) {
             return;
@@ -605,12 +611,25 @@ public class GamePanel extends JPanel implements KeyListener {
         int explosionCenterX = plane.getX() + plane.getWidth() / 2;
         int explosionCenterY = plane.getY() + plane.getHeight() / 2;
 
+        long currentTime = clock.now();
+
         if (lives <= 0) {
             lives = 0;
             shooting = false;
-            activeExplosion = Explosion.createFinal(explosionCenterX, explosionCenterY);
+
+            activeExplosion =
+                    Explosion.createFinal(
+                            explosionCenterX,
+                            explosionCenterY,
+                            currentTime
+                    );
         } else {
-            activeExplosion = Explosion.createNormal(explosionCenterX, explosionCenterY);
+            activeExplosion =
+                    Explosion.createNormal(
+                            explosionCenterX,
+                            explosionCenterY,
+                            currentTime
+                    );
         }
 
         planeState = PlaneState.EXPLODING;
@@ -690,7 +709,7 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         if (activeExplosion != null) {
-            activeExplosion.draw(g, getVisualTime());
+            activeExplosion.draw(g, clock.now());
         }
 
         drawHud(g);
@@ -768,7 +787,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void drawLevelIntro(Graphics g) {
-        long elapsedTime = System.currentTimeMillis() - levelIntroStartTime;
+        long elapsedTime = clock.now() - levelIntroStartTime;
 
         float alpha = 1.0f;
 
@@ -1072,8 +1091,10 @@ public class GamePanel extends JPanel implements KeyListener {
             return true;
         }
 
+        long currentTime = clock.now();
+
         if (planeState == PlaneState.BLINKING) {
-            long elapsedTime = getVisualTime() - planeBlinkStartTime;
+            long elapsedTime = currentTime - planeBlinkStartTime;
             long blinkNumber = elapsedTime / PLANE_BLINK_INTERVAL;
 
             return blinkNumber % 2 == 0;
@@ -1082,7 +1103,8 @@ public class GamePanel extends JPanel implements KeyListener {
         if (planeState == PlaneState.EXPLODING
                 && activeExplosion != null
                 && activeExplosion.isFinalExplosion()
-                && activeExplosion.isFadeInFinished(getVisualTime())) {
+                && activeExplosion.isFadeInFinished(currentTime)) {
+
             return false;
         }
 
@@ -1109,8 +1131,8 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private void pauseGame() {
         stateBeforePause = state;
-        pauseStartTime = System.currentTimeMillis();
 
+        clock.pause();
         state = GameState.PAUSED;
 
         clearMovementKeys();
@@ -1121,8 +1143,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void startResumeCountdown() {
-        resumeCountdownStartTime =
-                System.currentTimeMillis();
+        resumeCountdownStartTime = System.currentTimeMillis();
 
         state = GameState.RESUME_COUNTDOWN;
 
@@ -1138,32 +1159,8 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        long totalFrozenTime = currentTime - pauseStartTime;
-
-        shiftGameTimes(totalFrozenTime);
-
+        clock.resume();
         state = stateBeforePause;
-    }
-
-    private void shiftGameTimes(long pausedTime) {
-        levelIntroStartTime += pausedTime;
-        lastShotTime += pausedTime;
-        lastEggDropTime += pausedTime;
-        planeBlinkStartTime += pausedTime;
-
-        if (activeExplosion != null) {
-            activeExplosion.addPausedTime(pausedTime);
-        }
-    }
-
-    private long getVisualTime() {
-        if (state == GameState.PAUSED
-                || state == GameState.RESUME_COUNTDOWN) {
-
-            return pauseStartTime;
-        }
-
-        return System.currentTimeMillis();
     }
 
     private void clearMovementKeys() {
