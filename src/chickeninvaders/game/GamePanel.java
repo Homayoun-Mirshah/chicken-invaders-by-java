@@ -26,7 +26,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final GameClock clock;
     private final InputState inputState;
     private final PlayerManager playerManager;
-    private final int fireCooldown = 300;
+    private final ProjectileManager projectileManager;
 
     private GameState state;
     private GameState stateBeforePause;
@@ -37,14 +37,9 @@ public class GamePanel extends JPanel implements KeyListener {
     private int score;
     private int level;
 
-    private List<Bullet> bullets;
-    private long lastShotTime;
-    private long lastEggDropTime;
-
     private final List<Enemy> initialEnemies = new ArrayList<>();
     private List<Enemy> enemies;
     private List<Cell> cells;
-    private List<Egg> eggs;
     private int enemyDirection;
     private LevelConfig levelConfig;
     private double enemyMovementFraction;
@@ -55,10 +50,8 @@ public class GamePanel extends JPanel implements KeyListener {
         this.clock = new GameClock();
         this.inputState = new InputState();
 
-        this.playerManager = new PlayerManager(
-                clock,
-                inputState
-        );
+        this.playerManager = new PlayerManager(clock, inputState);
+        this.projectileManager = new ProjectileManager(clock, inputState);
 
         this.background = AssetManager.loadImage(
                 "/assets/images/background/background2.jpg"
@@ -77,13 +70,10 @@ public class GamePanel extends JPanel implements KeyListener {
         score = 0;
 
         playerManager.startNewGame(GameMain.WIDTH, GameMain.HEIGHT);
+        projectileManager.startNewGame();
 
-        bullets = new ArrayList<>();
         enemies = new ArrayList<>();
         cells = new ArrayList<>();
-        eggs = new ArrayList<>();
-
-        lastShotTime = 0;
 
         startLevel(1);
 
@@ -97,13 +87,11 @@ public class GamePanel extends JPanel implements KeyListener {
         enemyDirection = 1;
         enemyMovementFraction = 0;
 
-        bullets.clear();
         enemies.clear();
         cells.clear();
-        eggs.clear();
         initialEnemies.clear();
 
-        inputState.setShooting(false);
+        projectileManager.resetForLevel();
 
         createEnemiesForCurrentLevel();
 
@@ -150,10 +138,11 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        handleShooting();
-        updateBullets();
+        projectileManager.handlePlayerShooting(playerManager);
 
         if (state == GameState.LEVEL_ENTERING) {
+            projectileManager.update(getWidth(), getHeight());
+
             updateEnteringEnemies();
 
             checkBulletEnemyCollisions();
@@ -165,7 +154,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
             if (state == GameState.LEVEL_ENTERING && initialEntranceFinished()) {
                 state = GameState.RUNNING;
-                lastEggDropTime = clock.now();
+                projectileManager.startEnemyAttackTimer();
             }
 
             return;
@@ -174,8 +163,13 @@ public class GamePanel extends JPanel implements KeyListener {
         if (state == GameState.RUNNING) {
             updateEnemies();
 
-            handleEnemyEggDrop();
-            updateEggs();
+            projectileManager.tryDropEnemyEgg(
+                    enemies,
+                    levelConfig.getEggDropInterval(),
+                    getHeight()
+            );
+
+            projectileManager.update(getWidth(), getHeight());
 
             checkBulletEnemyCollisions();
             checkEnemyPlaneCollisions();
@@ -196,65 +190,6 @@ public class GamePanel extends JPanel implements KeyListener {
         if (elapsedTime >= LEVEL_INTRO_DURATION) {
             state = GameState.LEVEL_ENTERING;
         }
-    }
-
-    private void handleShooting() {
-        if (!inputState.isShooting() || !playerManager.canShoot()) {
-            return;
-        }
-
-        long currentTime = clock.now();
-
-        if (currentTime - lastShotTime < fireCooldown) {
-            return;
-        }
-
-        int bulletX = playerManager.getCenterX() - Bullet.getWidth() / 2;
-        int bulletY = playerManager.getTopY() - Bullet.getHeight() / 2;
-
-        bullets.add(new Bullet(bulletX, bulletY));
-
-        lastShotTime = currentTime;
-    }
-
-    private void handleEnemyEggDrop() {
-        if (enemies == null || enemies.isEmpty()) {
-            return;
-        }
-
-        long currentTime = clock.now();
-
-        if (currentTime - lastEggDropTime < levelConfig.getEggDropInterval()) {
-            return;
-        }
-
-        List<Enemy> readyEnemies = new ArrayList<>();
-
-        for (Enemy enemy : enemies) {
-            boolean isInsideScreen = enemy.getY() >= 0 &&
-                    (enemy.getY() + enemy.getHeight() <= getHeight());
-
-            if (!enemy.isMovingToCell() && isInsideScreen) {
-                readyEnemies.add(enemy);
-            }
-        }
-
-        if (readyEnemies.isEmpty()) {
-            return;
-        }
-
-        int randomIndex = (int) (Math.random() * readyEnemies.size());
-
-        Enemy selectedEnemy = readyEnemies.get(randomIndex);
-
-        int eggX = selectedEnemy.getX() + selectedEnemy.getWidth() / 2 - Egg.getWidth() / 2;
-        int eggY = selectedEnemy.getY() + selectedEnemy.getHeight();
-
-        eggs.add(
-                new Egg(eggX, eggY, 0, 4)
-        );
-
-        lastEggDropTime = currentTime;
     }
 
     private void createEnemiesForCurrentLevel() {
@@ -358,36 +293,6 @@ public class GamePanel extends JPanel implements KeyListener {
         );
     }
 
-    private void updateBullets() {
-        for (int i = bullets.size() - 1; i >= 0; i--) {
-            Bullet bullet = bullets.get(i);
-            bullet.update();
-
-            if (bullet.isOutOfScreen()) {
-                bullets.remove(i);
-            }
-        }
-    }
-
-    private void updateEggs() {
-        if (eggs == null) {
-            return;
-        }
-
-        for (int i = eggs.size() - 1; i >= 0; i--) {
-            Egg egg = eggs.get(i);
-
-            egg.update();
-
-            if (egg.isOutOfScreen(
-                    getWidth(),
-                    getHeight())) {
-
-                eggs.remove(i);
-            }
-        }
-    }
-
     private void updateEnteringEnemies() {
         if (enemies == null) {
             return;
@@ -470,7 +375,9 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void checkBulletEnemyCollisions() {
-        if (bullets == null || enemies == null) {
+        List<Bullet> bullets = projectileManager.getBullets();
+
+        if (enemies == null) {
             return;
         }
 
@@ -495,10 +402,11 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void checkEggPlaneCollisions() {
-        if (eggs == null || !playerManager.canBeHit()) {
+        if (!playerManager.canBeHit()) {
             return;
         }
 
+        List<Egg> eggs = projectileManager.getEggs();
         Rectangle playerBounds = playerManager.getBounds();
 
         for (int i = eggs.size() - 1; i >= 0; i--) {
@@ -600,11 +508,10 @@ public class GamePanel extends JPanel implements KeyListener {
 
         drawBackground(g);
         drawEnemies(g);
-        drawBullets(g);
-        drawEggs(g);
+        projectileManager.draw(g);
 
-        boolean forcePlayerVisible = state == GameState.PAUSED
-                || state == GameState.RESUME_COUNTDOWN;
+        boolean forcePlayerVisible =
+                state == GameState.PAUSED || state == GameState.RESUME_COUNTDOWN;
 
         playerManager.draw(g, forcePlayerVisible);
 
@@ -647,19 +554,9 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString("Score: " + score, 20, 50);
         g.drawString("Level: " + level, 20, 75);
         g.drawString("Lives: " + playerManager.getLives(), 20, 100);
-        g.drawString("Bullets: " + getBulletCount(), 20, 125);
+        g.drawString("Bullets: " + projectileManager.getBulletCount(), 20, 125);
         g.drawString("Enemies: " + getEnemyCount(), 20, 150);
         g.drawString("Cells: " + getCellCount(), 20, 175);
-    }
-
-    private void drawBullets(Graphics g) {
-        if (bullets == null) {
-            return;
-        }
-
-        for (Bullet bullet : bullets) {
-            bullet.draw(g);
-        }
     }
 
     private void drawEnemies(Graphics g) {
@@ -669,16 +566,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
         for (Enemy enemy : enemies) {
             enemy.draw(g);
-        }
-    }
-
-    private void drawEggs(Graphics g) {
-        if (eggs == null) {
-            return;
-        }
-
-        for (Egg egg : eggs) {
-            egg.draw(g);
         }
     }
 
@@ -907,14 +794,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
     @Override
     public void keyTyped(KeyEvent e) {
-    }
-
-    private int getBulletCount() {
-        if (bullets == null) {
-            return 0;
-        }
-
-        return bullets.size();
     }
 
     private int getEnemyCount() {
