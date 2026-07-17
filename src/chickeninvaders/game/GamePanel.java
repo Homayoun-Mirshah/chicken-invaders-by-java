@@ -19,6 +19,8 @@ public class GamePanel extends JPanel implements KeyListener {
     private static final int ENEMY_EDGE_MARGIN = 20;
     private static final long LEVEL_INTRO_DURATION = 2500;
     private static final long LEVEL_INTRO_FADE_DURATION = 700;
+    private static final long PLANE_BLINK_DURATION = 3000;
+    private static final long PLANE_BLINK_INTERVAL = 120;
 
     private final GameMain gameMain;
     private final Timer timer;
@@ -27,7 +29,10 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private GameState state;
 
+    private PlaneState planeState;
+
     private long levelIntroStartTime;
+    private long planeBlinkStartTime;
 
     private int score;
     private int level;
@@ -35,15 +40,18 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private List<Bullet> bullets;
     private long lastShotTime;
+    private long lastEggDropTime;
 
     private final List<Enemy> initialEnemies = new ArrayList<>();
     private List<Enemy> enemies;
     private List<Cell> cells;
+    private List<Egg> eggs;
     private int enemyDirection;
     private LevelConfig levelConfig;
     private double enemyMovementFraction;
 
     private Plane plane;
+    private Explosion activeExplosion;
     private boolean movingLeft;
     private boolean movingRight;
     private boolean movingUp;
@@ -70,9 +78,14 @@ public class GamePanel extends JPanel implements KeyListener {
 
         plane = new Plane(planeX, planeY);
 
+        planeState = PlaneState.NORMAL;
+        activeExplosion = null;
+        planeBlinkStartTime = 0;
+
         bullets = new ArrayList<>();
         enemies = new ArrayList<>();
         cells = new ArrayList<>();
+        eggs = new ArrayList<>();
 
         movingLeft = false;
         movingRight = false;
@@ -97,6 +110,7 @@ public class GamePanel extends JPanel implements KeyListener {
         bullets.clear();
         enemies.clear();
         cells.clear();
+        eggs.clear();
         initialEnemies.clear();
 
         shooting = false;
@@ -127,6 +141,12 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
+        updatePlaneState();
+
+        if (state == GameState.GAME_OVER) {
+            return;
+        }
+
         updatePlane();
 
         if (state == GameState.LEVEL_INTRO) {
@@ -141,10 +161,16 @@ public class GamePanel extends JPanel implements KeyListener {
             updateEnteringEnemies();
 
             checkBulletEnemyCollisions();
-            checkLevelComplete();
+            checkEnemyPlaneCollisions();
+
+            if (planeState != PlaneState.EXPLODING) {
+                checkLevelComplete();
+            }
 
             if (state == GameState.LEVEL_ENTERING && initialEntranceFinished()) {
                 state = GameState.RUNNING;
+                lastEggDropTime =
+                        System.currentTimeMillis();
             }
 
             return;
@@ -152,14 +178,26 @@ public class GamePanel extends JPanel implements KeyListener {
 
         if (state == GameState.RUNNING) {
             updateEnemies();
+
+            handleEnemyEggDrop();
+            updateEggs();
+
             checkBulletEnemyCollisions();
+            checkEnemyPlaneCollisions();
+            checkEggPlaneCollisions();
+
             removeEscapedEnemies();
-            checkLevelComplete();
+
+            if (planeState != PlaneState.EXPLODING) {
+                checkLevelComplete();
+            }
         }
     }
 
     private void updatePlane() {
-        if (plane == null) {
+        if (plane == null
+                || planeState == PlaneState.EXPLODING
+                || planeState == PlaneState.DEAD) {
             return;
         }
 
@@ -182,6 +220,34 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
+    private void updatePlaneState() {
+        if (planeState == PlaneState.EXPLODING
+                && activeExplosion != null
+                && activeExplosion.isFinished()) {
+
+            if (activeExplosion.isFinalExplosion()) {
+                activeExplosion = null;
+                planeState = PlaneState.DEAD;
+                state = GameState.GAME_OVER;
+                timer.stop();
+                return;
+            }
+
+            activeExplosion = null;
+
+            planeState = PlaneState.BLINKING;
+            planeBlinkStartTime = System.currentTimeMillis();
+        }
+
+        if (planeState == PlaneState.BLINKING) {
+            long elapsedTime = System.currentTimeMillis() - planeBlinkStartTime;
+
+            if (elapsedTime >= PLANE_BLINK_DURATION) {
+                planeState = PlaneState.NORMAL;
+            }
+        }
+    }
+
     private void handleShooting() {
         if (!shooting || plane == null) {
             return;
@@ -199,6 +265,46 @@ public class GamePanel extends JPanel implements KeyListener {
         bullets.add(new Bullet(bulletX, bulletY));
 
         lastShotTime = currentTime;
+    }
+
+    private void handleEnemyEggDrop() {
+        if (enemies == null || enemies.isEmpty()) {
+            return;
+        }
+
+        long currentTime = System.currentTimeMillis();
+
+        if (currentTime - lastEggDropTime < levelConfig.getEggDropInterval()) {
+            return;
+        }
+
+        List<Enemy> readyEnemies = new ArrayList<>();
+
+        for (Enemy enemy : enemies) {
+            boolean isInsideScreen = enemy.getY() >= 0 &&
+                            (enemy.getY() + enemy.getHeight() <= getHeight());
+
+            if (!enemy.isMovingToCell() && isInsideScreen) {
+                readyEnemies.add(enemy);
+            }
+        }
+
+        if (readyEnemies.isEmpty()) {
+            return;
+        }
+
+        int randomIndex = (int) (Math.random() * readyEnemies.size());
+
+        Enemy selectedEnemy = readyEnemies.get(randomIndex);
+
+        int eggX = selectedEnemy.getX() + selectedEnemy.getWidth() / 2 - Egg.getWidth() / 2;
+        int eggY = selectedEnemy.getY() + selectedEnemy.getHeight();
+
+        eggs.add(
+                new Egg(eggX, eggY, 0, 4)
+        );
+
+        lastEggDropTime = currentTime;
     }
 
     private void createEnemiesForCurrentLevel() {
@@ -313,6 +419,25 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
+    private void updateEggs() {
+        if (eggs == null) {
+            return;
+        }
+
+        for (int i = eggs.size() - 1; i >= 0; i--) {
+            Egg egg = eggs.get(i);
+
+            egg.update();
+
+            if (egg.isOutOfScreen(
+                    getWidth(),
+                    getHeight())) {
+
+                eggs.remove(i);
+            }
+        }
+    }
+
     private void updateEnteringEnemies() {
         if (enemies == null) {
             return;
@@ -410,28 +535,105 @@ public class GamePanel extends JPanel implements KeyListener {
                     bullets.remove(i);
 
                     if (enemy.isDead()) {
-                        score += enemy.getScoreValue();
-
-                        Cell cell = enemy.getCell();
-                        enemies.remove(j);
-
-                        if (cell != null) {
-                            cell.enemyDefeated();
-
-                            if (cell.needsReplacement()) {
-                                Enemy replacement =
-                                        createReplacementEnemy(cell);
-
-                                enemies.add(replacement);
-                            } else {
-                                cells.remove(cell);
-                            }
-                        }
+                        defeatEnemy(j, true);
                     }
 
                     break;
                 }
             }
+        }
+    }
+
+    private void checkEggPlaneCollisions() {
+        if (eggs == null
+                || plane == null
+                || !canPlaneBeHit()) {
+            return;
+        }
+
+        for (int i = eggs.size() - 1; i >= 0; i--) {
+            Egg egg = eggs.get(i);
+
+            if (egg.getBounds().intersects(
+                    plane.getBounds())) {
+
+                eggs.remove(i);
+                hitPlane();
+                return;
+            }
+        }
+    }
+
+    private void checkEnemyPlaneCollisions() {
+        if (enemies == null
+                || plane == null
+                || !canPlaneBeHit()) {
+            return;
+        }
+
+        for (int i = enemies.size() - 1; i >= 0; i--) {
+            Enemy enemy = enemies.get(i);
+
+            if (enemy.getBounds().intersects(
+                    plane.getBounds())) {
+
+                if (!enemy.isBoss()) {
+                    defeatEnemy(i, false);
+                }
+
+                hitPlane();
+                return;
+            }
+        }
+    }
+
+    private void hitPlane() {
+        if (!canPlaneBeHit() || plane == null) {
+            return;
+        }
+
+        lives--;
+
+        int explosionCenterX = plane.getX() + plane.getWidth() / 2;
+        int explosionCenterY = plane.getY() + plane.getHeight() / 2;
+
+        if (lives <= 0) {
+            lives = 0;
+            shooting = false;
+            activeExplosion = Explosion.createFinal(explosionCenterX, explosionCenterY);
+        } else {
+            activeExplosion = Explosion.createNormal(explosionCenterX, explosionCenterY);
+        }
+
+        planeState = PlaneState.EXPLODING;
+    }
+
+    private void defeatEnemy(int enemyIndex,
+                             boolean giveScore) {
+
+        Enemy enemy = enemies.get(enemyIndex);
+
+        if (giveScore) {
+            score += enemy.getScoreValue();
+        }
+
+        Cell cell = enemy.getCell();
+
+        enemies.remove(enemyIndex);
+        initialEnemies.remove(enemy);
+
+        if (cell == null) {
+            return;
+        }
+
+        cell.enemyDefeated();
+
+        if (cell.needsReplacement()) {
+            Enemy replacement = createReplacementEnemy(cell);
+
+            enemies.add(replacement);
+        } else {
+            cells.remove(cell);
         }
     }
 
@@ -473,15 +675,24 @@ public class GamePanel extends JPanel implements KeyListener {
         drawBackground(g);
         drawEnemies(g);
         drawBullets(g);
+        drawEggs(g);
 
-        if (plane != null) {
+        if (shouldDrawPlane()) {
             plane.draw(g);
+        }
+
+        if (activeExplosion != null) {
+            activeExplosion.draw(g);
         }
 
         drawHud(g);
 
         if (state == GameState.LEVEL_INTRO) {
             drawLevelIntro(g);
+        }
+
+        if (state == GameState.GAME_OVER) {
+            drawGameOver(g);
         }
     }
 
@@ -527,6 +738,16 @@ public class GamePanel extends JPanel implements KeyListener {
 
         for (Enemy enemy : enemies) {
             enemy.draw(g);
+        }
+    }
+
+    private void drawEggs(Graphics g) {
+        if (eggs == null) {
+            return;
+        }
+
+        for (Egg egg : eggs) {
+            egg.draw(g);
         }
     }
 
@@ -602,6 +823,53 @@ public class GamePanel extends JPanel implements KeyListener {
         );
 
         g2.dispose();
+    }
+
+    private void drawGameOver(Graphics g) {
+        g.setColor(new Color(0, 0, 0, 190));
+        g.fillRect(
+                0,
+                0,
+                getWidth(),
+                getHeight()
+        );
+
+        String title = "GAME OVER";
+        String message = "Press ESC to return to the Main Menu";
+
+        Font oldFont = g.getFont();
+
+        g.setColor(Color.RED);
+        g.setFont(FontManager.loadFont
+                ("/assets/fonts/Sarpanch-Bold.ttf",
+                        Font.ITALIC,
+                        42,
+                        "Arial"));
+
+        int titleX = (getWidth() - g.getFontMetrics().stringWidth(title)) / 2;
+
+        g.drawString(
+                title,
+                titleX,
+                getHeight() / 2
+        );
+
+        g.setColor(Color.WHITE);
+        g.setFont(FontManager.loadFont
+                ("/assets/fonts/Sarpanch-Bold.ttf",
+                        Font.ITALIC,
+                        20,
+                        "Arial"));
+
+        int messageX = (getWidth() - g.getFontMetrics().stringWidth(message)) / 2;
+
+        g.drawString(
+                message,
+                messageX,
+                getHeight() / 2 + 45
+        );
+
+        g.setFont(oldFont);
     }
 
     @Override
@@ -684,5 +952,38 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         return cells.size();
+    }
+
+    private boolean canPlaneBeHit() {
+        return planeState == PlaneState.NORMAL;
+    }
+
+    private boolean canPlaneShoot() {
+        return planeState == PlaneState.NORMAL
+                || planeState == PlaneState.BLINKING;
+    }
+
+    private boolean shouldDrawPlane() {
+        if (plane == null
+                || planeState == PlaneState.DEAD) {
+            return false;
+        }
+
+        if (planeState == PlaneState.BLINKING) {
+            long elapsedTime = System.currentTimeMillis() - planeBlinkStartTime;
+            long blinkNumber = elapsedTime / PLANE_BLINK_INTERVAL;
+
+            return blinkNumber % 2 == 0;
+        }
+
+        if (planeState == PlaneState.EXPLODING
+                && activeExplosion != null
+                && activeExplosion.isFinalExplosion()
+                && activeExplosion.isFadeInFinished()) {
+
+            return false;
+        }
+
+        return true;
     }
 }

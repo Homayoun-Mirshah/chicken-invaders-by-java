@@ -2,8 +2,7 @@ package chickeninvaders.entities;
 
 import chickeninvaders.util.AssetManager;
 
-import java.awt.Color;
-import java.awt.Graphics;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 
 public class Plane {
@@ -20,8 +19,8 @@ public class Plane {
         this.x = x;
         this.y = y;
 
-        this.width = 70;
-        this.height = 70;
+        this.width = 60;
+        this.height = 60;
         this.speed = 5;
 
         this.image = AssetManager.loadImage("/assets/images/airplane/1.png");
@@ -68,6 +67,15 @@ public class Plane {
         }
     }
 
+    public Rectangle getBounds() {
+        return new Rectangle(
+                x,
+                y,
+                width,
+                height
+        );
+    }
+
     public void draw(Graphics g) {
         if (image != null) {
             g.drawImage(image, x, y, width, height, null);
@@ -75,6 +83,11 @@ public class Plane {
             g.setColor(Color.CYAN);
             g.fillRect(x, y, width, height);
         }
+    }
+
+    public void setPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
     }
 
     public int getX() {

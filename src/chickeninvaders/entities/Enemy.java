@@ -91,6 +91,10 @@ public abstract class Enemy {
         hp -= damage;
     }
 
+    public boolean isBoss() {
+        return false;
+    }
+
     public boolean isDead() {
         return hp <= 0;
     }
