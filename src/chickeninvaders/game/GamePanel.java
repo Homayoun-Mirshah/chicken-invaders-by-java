@@ -6,8 +6,7 @@ import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
 import chickeninvaders.util.FontManager;
 
-import javax.swing.JPanel;
-import javax.swing.Timer;
+import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -27,6 +26,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final Timer timer;
     private final BufferedImage background;
     private final GameClock clock;
+    private final InputState inputState;
     private final int fireCooldown = 300;
 
     private GameState state;
@@ -55,15 +55,12 @@ public class GamePanel extends JPanel implements KeyListener {
 
     private Plane plane;
     private Explosion activeExplosion;
-    private boolean movingLeft;
-    private boolean movingRight;
-    private boolean movingUp;
-    private boolean movingDown;
-    private boolean shooting;
 
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
         this.clock = new GameClock();
+        this.inputState = new InputState();
+
         this.background = AssetManager.loadImage(
                 "/assets/images/background/background2.jpg"
         );
@@ -95,11 +92,7 @@ public class GamePanel extends JPanel implements KeyListener {
         cells = new ArrayList<>();
         eggs = new ArrayList<>();
 
-        movingLeft = false;
-        movingRight = false;
-        movingUp = false;
-        movingDown = false;
-        shooting = false;
+        inputState.clear();
 
         lastShotTime = 0;
 
@@ -121,7 +114,7 @@ public class GamePanel extends JPanel implements KeyListener {
         eggs.clear();
         initialEnemies.clear();
 
-        shooting = false;
+        inputState.setShooting(false);
 
         createEnemiesForCurrentLevel();
 
@@ -131,6 +124,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
     public void stopGame() {
         timer.stop();
+        inputState.clear();
     }
 
     public void requestFocusForGame() {
@@ -214,10 +208,10 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         plane.update(
-                movingLeft,
-                movingRight,
-                movingUp,
-                movingDown,
+                inputState.isMovingLeft(),
+                inputState.isMovingRight(),
+                inputState.isMovingUp(),
+                inputState.isMovingDown(),
                 getWidth(),
                 getHeight()
         );
@@ -263,7 +257,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void handleShooting() {
-        if (!shooting || plane == null || !canPlaneShoot()) {
+        if (!inputState.isShooting() || plane == null || !canPlaneShoot()) {
             return;
         }
 
@@ -296,7 +290,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
         for (Enemy enemy : enemies) {
             boolean isInsideScreen = enemy.getY() >= 0 &&
-                            (enemy.getY() + enemy.getHeight() <= getHeight());
+                    (enemy.getY() + enemy.getHeight() <= getHeight());
 
             if (!enemy.isMovingToCell() && isInsideScreen) {
                 readyEnemies.add(enemy);
@@ -607,6 +601,7 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         lives--;
+        inputState.setShooting(false);
 
         int explosionCenterX = plane.getX() + plane.getWidth() / 2;
         int explosionCenterY = plane.getY() + plane.getHeight() / 2;
@@ -615,7 +610,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
         if (lives <= 0) {
             lives = 0;
-            shooting = false;
 
             activeExplosion =
                     Explosion.createFinal(
@@ -919,9 +913,9 @@ public class GamePanel extends JPanel implements KeyListener {
         g.setColor(Color.WHITE);
         g.setFont(FontManager.loadFont
                 ("/assets/fonts/Sarpanch-Bold.ttf",
-                Font.ITALIC,
-                44,
-                "Arial"));
+                        Font.ITALIC,
+                        44,
+                        "Arial"));
 
         int titleX = (getWidth() - g.getFontMetrics().stringWidth(title)) / 2;
         int titleY = getHeight() / 2;
@@ -930,9 +924,9 @@ public class GamePanel extends JPanel implements KeyListener {
 
         g.setFont(FontManager.loadFont
                 ("/assets/fonts/Sarpanch-Bold.ttf",
-                Font.ITALIC,
-                18,
-                "Arial"));
+                        Font.ITALIC,
+                        18,
+                        "Arial"));
 
         int messageX = (getWidth() - g.getFontMetrics().stringWidth(message)) / 2;
 
@@ -994,58 +988,24 @@ public class GamePanel extends JPanel implements KeyListener {
             return;
         }
 
-        if (state == GameState.PAUSED) {
+        if (state == GameState.PAUSED
+                || state == GameState.RESUME_COUNTDOWN
+                || state == GameState.GAME_OVER
+                || state == GameState.WIN) {
             return;
         }
 
-        if (keyCode == KeyEvent.VK_LEFT || keyCode == KeyEvent.VK_A) {
-            movingLeft = true;
-        }
-
-        if (keyCode == KeyEvent.VK_RIGHT || keyCode == KeyEvent.VK_D) {
-            movingRight = true;
-        }
-
-        if (keyCode == KeyEvent.VK_UP || keyCode == KeyEvent.VK_W) {
-            movingUp = true;
-        }
-
-        if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
-            movingDown = true;
-        }
-
-        if (keyCode == KeyEvent.VK_SPACE) {
-            shooting = true;
-        }
+        inputState.pressKey(keyCode);
     }
 
     @Override
     public void keyReleased(KeyEvent e) {
-        int keyCode = e.getKeyCode();
-
-        if (keyCode == KeyEvent.VK_LEFT || keyCode == KeyEvent.VK_A) {
-            movingLeft = false;
-        }
-
-        if (keyCode == KeyEvent.VK_RIGHT || keyCode == KeyEvent.VK_D) {
-            movingRight = false;
-        }
-
-        if (keyCode == KeyEvent.VK_UP || keyCode == KeyEvent.VK_W) {
-            movingUp = false;
-        }
-
-        if (keyCode == KeyEvent.VK_DOWN || keyCode == KeyEvent.VK_S) {
-            movingDown = false;
-        }
-
-        if (keyCode == KeyEvent.VK_SPACE) {
-            shooting = false;
-        }
+        inputState.releaseKey(e.getKeyCode());
     }
 
     @Override
-    public void keyTyped(KeyEvent e) {}
+    public void keyTyped(KeyEvent e) {
+    }
 
     private int getBulletCount() {
         if (bullets == null) {
@@ -1135,8 +1095,7 @@ public class GamePanel extends JPanel implements KeyListener {
         clock.pause();
         state = GameState.PAUSED;
 
-        clearMovementKeys();
-        shooting = false;
+        inputState.clear();
 
         timer.stop();
         repaint();
@@ -1161,12 +1120,5 @@ public class GamePanel extends JPanel implements KeyListener {
 
         clock.resume();
         state = stateBeforePause;
-    }
-
-    private void clearMovementKeys() {
-        movingLeft = false;
-        movingRight = false;
-        movingUp = false;
-        movingDown = false;
     }
 }
