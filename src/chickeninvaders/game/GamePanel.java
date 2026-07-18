@@ -1,7 +1,9 @@
 package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
-import chickeninvaders.entities.*;
+import chickeninvaders.entities.Bullet;
+import chickeninvaders.entities.Egg;
+import chickeninvaders.entities.Enemy;
 import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
 import chickeninvaders.util.FontManager;
@@ -11,11 +13,9 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
 import java.util.List;
 
 public class GamePanel extends JPanel implements KeyListener {
-    private static final int ENEMY_EDGE_MARGIN = 20;
     private static final long LEVEL_INTRO_DURATION = 2500;
     private static final long LEVEL_INTRO_FADE_DURATION = 700;
     private static final long RESUME_COUNTDOWN_DURATION = 3000;
@@ -27,6 +27,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final InputState inputState;
     private final PlayerManager playerManager;
     private final ProjectileManager projectileManager;
+    private final LevelManager levelManager;
 
     private GameState state;
     private GameState stateBeforePause;
@@ -35,14 +36,6 @@ public class GamePanel extends JPanel implements KeyListener {
     private long resumeCountdownStartTime;
 
     private int score;
-    private int level;
-
-    private final List<Enemy> initialEnemies = new ArrayList<>();
-    private List<Enemy> enemies;
-    private List<Cell> cells;
-    private int enemyDirection;
-    private LevelConfig levelConfig;
-    private double enemyMovementFraction;
 
     public GamePanel(GameMain gameMain) {
         this.gameMain = gameMain;
@@ -52,6 +45,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
         this.playerManager = new PlayerManager(clock, inputState);
         this.projectileManager = new ProjectileManager(clock, inputState);
+        this.levelManager = new LevelManager();
 
         this.background = AssetManager.loadImage(
                 "/assets/images/background/background2.jpg"
@@ -72,28 +66,14 @@ public class GamePanel extends JPanel implements KeyListener {
         playerManager.startNewGame(GameMain.WIDTH, GameMain.HEIGHT);
         projectileManager.startNewGame();
 
-        enemies = new ArrayList<>();
-        cells = new ArrayList<>();
-
         startLevel(1);
 
         timer.start();
     }
 
     private void startLevel(int newLevel) {
-        level = newLevel;
-        levelConfig = LevelConfig.forLevel(level);
-
-        enemyDirection = 1;
-        enemyMovementFraction = 0;
-
-        enemies.clear();
-        cells.clear();
-        initialEnemies.clear();
-
         projectileManager.resetForLevel();
-
-        createEnemiesForCurrentLevel();
+        levelManager.startLevel(newLevel, getWidth());
 
         levelIntroStartTime = clock.now();
         state = GameState.LEVEL_INTRO;
@@ -142,8 +122,7 @@ public class GamePanel extends JPanel implements KeyListener {
 
         if (state == GameState.LEVEL_ENTERING) {
             projectileManager.update(getWidth(), getHeight());
-
-            updateEnteringEnemies();
+            levelManager.updateEnteringEnemies();
 
             checkBulletEnemyCollisions();
             checkEnemyPlaneCollisions();
@@ -152,7 +131,9 @@ public class GamePanel extends JPanel implements KeyListener {
                 checkLevelComplete();
             }
 
-            if (state == GameState.LEVEL_ENTERING && initialEntranceFinished()) {
+            if (state == GameState.LEVEL_ENTERING
+                    && levelManager.initialEntranceFinished()) {
+
                 state = GameState.RUNNING;
                 projectileManager.startEnemyAttackTimer();
             }
@@ -161,11 +142,11 @@ public class GamePanel extends JPanel implements KeyListener {
         }
 
         if (state == GameState.RUNNING) {
-            updateEnemies();
+            levelManager.updateRunningEnemies(getWidth());
 
             projectileManager.tryDropEnemyEgg(
-                    enemies,
-                    levelConfig.getEggDropInterval(),
+                    levelManager.getEnemies(),
+                    levelManager.getEggDropInterval(),
                     getHeight()
             );
 
@@ -175,7 +156,7 @@ public class GamePanel extends JPanel implements KeyListener {
             checkEnemyPlaneCollisions();
             checkEggPlaneCollisions();
 
-            removeEscapedEnemies();
+            levelManager.removeEscapedEnemies(getHeight());
 
             if (!playerManager.isExploding()) {
                 checkLevelComplete();
@@ -192,194 +173,9 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
-    private void createEnemiesForCurrentLevel() {
-        int rows = 5;
-        int columns = 8;
-
-        int startX = 120;
-        int startY = 80;
-
-        int horizontalGap = 70;
-        int verticalGap = 60;
-
-        for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < columns; column++) {
-                int enemyX = startX + column * horizontalGap;
-                int enemyY = startY + row * verticalGap;
-
-                EnemyType enemyType = chooseEnemyType(row, column);
-
-                Cell cell = new Cell(
-                        row,
-                        column,
-                        enemyX,
-                        enemyY,
-                        enemyType,
-                        levelConfig.getInitialCellCounter()
-                );
-
-                cells.add(cell);
-
-                int spawnX;
-
-                if ((row + column) % 2 == 0) {
-                    spawnX = -cell.getWidth();
-                } else {
-                    spawnX = getWidth();
-                }
-
-                int spawnY = -cell.getHeight() - row * 25 - column * 8;
-
-                Enemy enemy = createEnemyForCell(
-                        cell,
-                        spawnX,
-                        spawnY,
-                        true
-                );
-
-                enemies.add(enemy);
-                initialEnemies.add(enemy);
-            }
-        }
-    }
-
-    private EnemyType chooseEnemyType(int row, int column) {
-        if (level == 2 && (row + column) % 2 != 0) {
-            return EnemyType.FAST;
-        }
-
-        return EnemyType.NORMAL;
-    }
-
-    private Enemy createEnemyForCell(Cell cell,
-                                     int x, int y,
-                                     boolean movingToCell) {
-
-        if (cell.getEnemyType() == EnemyType.FAST) {
-            return new FastEnemy(
-                    x,
-                    y,
-                    1,
-                    cell,
-                    movingToCell
-            );
-        }
-
-        return new NormalEnemy(
-                x,
-                y,
-                2,
-                cell,
-                movingToCell
-        );
-    }
-
-    private Enemy createReplacementEnemy(Cell cell) {
-        int spawnX;
-
-        if (Math.random() < 0.5) {
-            spawnX = 0;
-        } else {
-            spawnX = getWidth() - cell.getWidth();
-        }
-
-        int spawnY = 0;
-
-        return createEnemyForCell(
-                cell,
-                spawnX,
-                spawnY,
-                true
-        );
-    }
-
-    private void updateEnteringEnemies() {
-        if (enemies == null) {
-            return;
-        }
-
-        for (Enemy enemy : enemies) {
-            enemy.update();
-        }
-    }
-
-    private void updateEnemies() {
-        if (enemies == null || enemies.isEmpty()
-                || cells == null || cells.isEmpty()) {
-            return;
-        }
-
-        enemyMovementFraction += levelConfig.getHorizontalSpeed();
-        int movementPixels = (int) enemyMovementFraction;
-        enemyMovementFraction -= movementPixels;
-
-        int horizontalMovement = 0;
-        int verticalMovement = 0;
-
-        if (movementPixels > 0) {
-            boolean reachedEdge = false;
-
-            int rightEdge = getWidth() - ENEMY_EDGE_MARGIN;
-
-            for (Cell cell : cells) {
-                int nextX = cell.getX() + enemyDirection * movementPixels;
-
-                if (enemyDirection > 0 && nextX + cell.getWidth() >= rightEdge) {
-
-                    reachedEdge = true;
-                    break;
-                }
-
-                if (enemyDirection < 0 && nextX <= ENEMY_EDGE_MARGIN) {
-                    reachedEdge = true;
-                    break;
-                }
-            }
-
-            if (reachedEdge) {
-                enemyDirection *= -1;
-                verticalMovement = levelConfig.getDropDistance();
-            } else {
-                horizontalMovement = enemyDirection * movementPixels;
-            }
-
-            for (Cell cell : cells) {
-                cell.move(horizontalMovement, verticalMovement);
-            }
-
-            for (Enemy enemy : enemies) {
-                if (!enemy.isMovingToCell()) {
-                    enemy.move(horizontalMovement, verticalMovement);
-                }
-            }
-        }
-
-        for (Enemy enemy : enemies) {
-            enemy.update();
-        }
-    }
-
-    private boolean initialEntranceFinished() {
-        for (int i = initialEnemies.size() - 1; i >= 0; i--) {
-            Enemy enemy = initialEnemies.get(i);
-
-            boolean enemyWasDestroyed = !enemies.contains(enemy);
-            boolean enemyReachedCell = !enemy.isMovingToCell();
-
-            if (enemyWasDestroyed || enemyReachedCell) {
-                initialEnemies.remove(i);
-            }
-        }
-
-        return initialEnemies.isEmpty();
-    }
-
     private void checkBulletEnemyCollisions() {
         List<Bullet> bullets = projectileManager.getBullets();
-
-        if (enemies == null) {
-            return;
-        }
+        List<Enemy> enemies = levelManager.getEnemies();
 
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet bullet = bullets.get(i);
@@ -392,7 +188,7 @@ public class GamePanel extends JPanel implements KeyListener {
                     bullets.remove(i);
 
                     if (enemy.isDead()) {
-                        defeatEnemy(j, true);
+                        score += levelManager.defeatEnemy(j, true, getWidth());
                     }
 
                     break;
@@ -421,10 +217,11 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void checkEnemyPlaneCollisions() {
-        if (enemies == null || !playerManager.canBeHit()) {
+        if (!playerManager.canBeHit()) {
             return;
         }
 
+        List<Enemy> enemies = levelManager.getEnemies();
         Rectangle playerBounds = playerManager.getBounds();
 
         for (int i = enemies.size() - 1; i >= 0; i--) {
@@ -433,7 +230,7 @@ public class GamePanel extends JPanel implements KeyListener {
             if (enemy.getBounds().intersects(playerBounds)) {
 
                 if (!enemy.isBoss()) {
-                    defeatEnemy(i, false);
+                    levelManager.defeatEnemy(i, false, getWidth());
                 }
 
                 playerManager.hit();
@@ -442,62 +239,18 @@ public class GamePanel extends JPanel implements KeyListener {
         }
     }
 
-    private void defeatEnemy(int enemyIndex,
-                             boolean giveScore) {
-
-        Enemy enemy = enemies.get(enemyIndex);
-
-        if (giveScore) {
-            score += enemy.getScoreValue();
-        }
-
-        Cell cell = enemy.getCell();
-
-        enemies.remove(enemyIndex);
-        initialEnemies.remove(enemy);
-
-        if (cell == null) {
-            return;
-        }
-
-        cell.enemyDefeated();
-
-        if (cell.needsReplacement()) {
-            Enemy replacement = createReplacementEnemy(cell);
-
-            enemies.add(replacement);
-        } else {
-            cells.remove(cell);
-        }
-    }
-
-    private void removeEscapedEnemies() {
-        if (enemies == null || enemies.isEmpty()) {
-            return;
-        }
-
-        for (int i = enemies.size() - 1; i >= 0; i--) {
-            Enemy enemy = enemies.get(i);
-
-            if (enemy.isOutOfScreen(getHeight())) {
-                Cell cell = enemy.getCell();
-
-                enemies.remove(i);
-
-                if (cell != null) {
-                    cell.close();
-                    cells.remove(cell);
-                }
-            }
-        }
-    }
-
     private void checkLevelComplete() {
-        if (level == 1
-                && cells != null
-                && cells.isEmpty()) {
+        if (!levelManager.isLevelComplete()) {
+            return;
+        }
 
-            score += 200;
+        int completedLevel = levelManager.getCurrentLevel();
+
+        if (completedLevel == 1) {
+            if (levelManager.isPerfectClear()) {
+                score += levelManager.getClearBonus();
+            }
+
             startLevel(2);
         }
     }
@@ -507,7 +260,7 @@ public class GamePanel extends JPanel implements KeyListener {
         super.paintComponent(g);
 
         drawBackground(g);
-        drawEnemies(g);
+        levelManager.draw(g);
         projectileManager.draw(g);
 
         boolean forcePlayerVisible =
@@ -552,21 +305,11 @@ public class GamePanel extends JPanel implements KeyListener {
 
         g.drawString("User: " + username, 20, 25);
         g.drawString("Score: " + score, 20, 50);
-        g.drawString("Level: " + level, 20, 75);
+        g.drawString("Level: " + levelManager.getCurrentLevel(), 20, 75);
         g.drawString("Lives: " + playerManager.getLives(), 20, 100);
         g.drawString("Bullets: " + projectileManager.getBulletCount(), 20, 125);
-        g.drawString("Enemies: " + getEnemyCount(), 20, 150);
-        g.drawString("Cells: " + getCellCount(), 20, 175);
-    }
-
-    private void drawEnemies(Graphics g) {
-        if (enemies == null) {
-            return;
-        }
-
-        for (Enemy enemy : enemies) {
-            enemy.draw(g);
-        }
+        g.drawString("Enemies: " + levelManager.getEnemyCount(), 20, 150);
+        g.drawString("Cells: " + levelManager.getCellCount(), 20, 175);
     }
 
     private void drawLevelIntro(Graphics g) {
@@ -604,7 +347,7 @@ public class GamePanel extends JPanel implements KeyListener {
                 30
         );
 
-        String levelText = "LEVEL " + level;
+        String levelText = "LEVEL " + levelManager.getCurrentLevel();
         String readyText = "GET READY!";
 
         g2.setColor(Color.WHITE);
@@ -794,22 +537,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
     @Override
     public void keyTyped(KeyEvent e) {
-    }
-
-    private int getEnemyCount() {
-        if (enemies == null) {
-            return 0;
-        }
-
-        return enemies.size();
-    }
-
-    private int getCellCount() {
-        if (cells == null) {
-            return 0;
-        }
-
-        return cells.size();
     }
 
     private void togglePause() {

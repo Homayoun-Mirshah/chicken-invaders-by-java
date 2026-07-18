@@ -5,16 +5,19 @@ public class LevelConfig {
     private final double horizontalSpeed;
     private final int dropDistance;
     private final long eggDropInterval;
+    private final int clearBonus;
 
     public LevelConfig(int initialCellCounter,
                        double horizontalSpeed,
                        int dropDistance,
-                       long eggDropInterval) {
+                       long eggDropInterval,
+                       int clearBonus) {
 
         this.initialCellCounter = initialCellCounter;
         this.horizontalSpeed = horizontalSpeed;
         this.dropDistance = dropDistance;
         this.eggDropInterval = eggDropInterval;
+        this.clearBonus = clearBonus;
     }
 
     public int getInitialCellCounter() {
@@ -39,7 +42,8 @@ public class LevelConfig {
                     2,
                     1.0,
                     20,
-                    3000
+                    3000,
+                    200
             );
         }
 
@@ -48,12 +52,17 @@ public class LevelConfig {
                     2,
                     1.5,
                     20,
-                    2000
+                    2000,
+                    200
             );
         }
 
         throw new IllegalArgumentException(
                 "Level is not implemented yet: " + level
         );
+    }
+
+    public int getClearBonus() {
+        return clearBonus;
     }
 }
