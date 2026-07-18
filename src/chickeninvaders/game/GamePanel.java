@@ -1,9 +1,6 @@
 package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
-import chickeninvaders.entities.Bullet;
-import chickeninvaders.entities.Egg;
-import chickeninvaders.entities.Enemy;
 import chickeninvaders.model.User;
 import chickeninvaders.util.AssetManager;
 import chickeninvaders.util.FontManager;
@@ -13,7 +10,6 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
-import java.util.List;
 
 public class GamePanel extends JPanel implements KeyListener {
     private static final long LEVEL_INTRO_DURATION = 2500;
@@ -28,6 +24,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private final PlayerManager playerManager;
     private final ProjectileManager projectileManager;
     private final LevelManager levelManager;
+    private final CollisionManager collisionManager;
 
     private GameState state;
     private GameState stateBeforePause;
@@ -46,6 +43,11 @@ public class GamePanel extends JPanel implements KeyListener {
         this.playerManager = new PlayerManager(clock, inputState);
         this.projectileManager = new ProjectileManager(clock, inputState);
         this.levelManager = new LevelManager();
+        this.collisionManager = new CollisionManager(
+                playerManager,
+                projectileManager,
+                levelManager
+        );
 
         this.background = AssetManager.loadImage(
                 "/assets/images/background/background2.jpg"
@@ -124,8 +126,10 @@ public class GamePanel extends JPanel implements KeyListener {
             projectileManager.update(getWidth(), getHeight());
             levelManager.updateEnteringEnemies();
 
-            checkBulletEnemyCollisions();
-            checkEnemyPlaneCollisions();
+            score += collisionManager
+                    .checkBulletEnemyCollisions(getWidth());
+
+            collisionManager.checkEnemyPlayerCollisions(getWidth());
 
             if (!playerManager.isExploding()) {
                 checkLevelComplete();
@@ -152,9 +156,11 @@ public class GamePanel extends JPanel implements KeyListener {
 
             projectileManager.update(getWidth(), getHeight());
 
-            checkBulletEnemyCollisions();
-            checkEnemyPlaneCollisions();
-            checkEggPlaneCollisions();
+            score += collisionManager
+                    .checkBulletEnemyCollisions(getWidth());
+
+            collisionManager.checkEnemyPlayerCollisions(getWidth());
+            collisionManager.checkEggPlayerCollisions();
 
             levelManager.removeEscapedEnemies(getHeight());
 
@@ -170,72 +176,6 @@ public class GamePanel extends JPanel implements KeyListener {
 
         if (elapsedTime >= LEVEL_INTRO_DURATION) {
             state = GameState.LEVEL_ENTERING;
-        }
-    }
-
-    private void checkBulletEnemyCollisions() {
-        List<Bullet> bullets = projectileManager.getBullets();
-        List<Enemy> enemies = levelManager.getEnemies();
-
-        for (int i = bullets.size() - 1; i >= 0; i--) {
-            Bullet bullet = bullets.get(i);
-
-            for (int j = enemies.size() - 1; j >= 0; j--) {
-                Enemy enemy = enemies.get(j);
-
-                if (bullet.getBounds().intersects(enemy.getBounds())) {
-                    enemy.takeDamage(1);
-                    bullets.remove(i);
-
-                    if (enemy.isDead()) {
-                        score += levelManager.defeatEnemy(j, true, getWidth());
-                    }
-
-                    break;
-                }
-            }
-        }
-    }
-
-    private void checkEggPlaneCollisions() {
-        if (!playerManager.canBeHit()) {
-            return;
-        }
-
-        List<Egg> eggs = projectileManager.getEggs();
-        Rectangle playerBounds = playerManager.getBounds();
-
-        for (int i = eggs.size() - 1; i >= 0; i--) {
-            Egg egg = eggs.get(i);
-
-            if (egg.getBounds().intersects(playerBounds)) {
-                eggs.remove(i);
-                playerManager.hit();
-                return;
-            }
-        }
-    }
-
-    private void checkEnemyPlaneCollisions() {
-        if (!playerManager.canBeHit()) {
-            return;
-        }
-
-        List<Enemy> enemies = levelManager.getEnemies();
-        Rectangle playerBounds = playerManager.getBounds();
-
-        for (int i = enemies.size() - 1; i >= 0; i--) {
-            Enemy enemy = enemies.get(i);
-
-            if (enemy.getBounds().intersects(playerBounds)) {
-
-                if (!enemy.isBoss()) {
-                    levelManager.defeatEnemy(i, false, getWidth());
-                }
-
-                playerManager.hit();
-                return;
-            }
         }
     }
 
