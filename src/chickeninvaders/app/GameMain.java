@@ -6,7 +6,7 @@ import chickeninvaders.ui.MainMenu;
 import chickeninvaders.ui.RegisterPanel;
 
 import javax.swing.*;
-import java.awt.CardLayout;
+import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -42,8 +42,9 @@ public class GameMain {
         cards.add(new RegisterPanel(this), REGISTER);
         cards.add(gamePanel, GAME);
 
+        frame.setPreferredSize(new Dimension(WIDTH, HEIGHT));
         frame.setContentPane(cards);
-        frame.setSize(WIDTH, HEIGHT);
+        frame.pack();
         frame.setResizable(false);
         frame.setLocationRelativeTo(null);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -82,9 +83,14 @@ public class GameMain {
 
     public void showGamePanel() {
         cardLayout.show(cards, GAME);
-        gamePanel.startNewGame();
 
-        SwingUtilities.invokeLater(gamePanel::requestFocusForGame);
+        cards.revalidate();
+        cards.repaint();
+
+        SwingUtilities.invokeLater(() -> {
+            gamePanel.startNewGame();
+            gamePanel.requestFocusForGame();
+        });
     }
 
     public void exitGame() {

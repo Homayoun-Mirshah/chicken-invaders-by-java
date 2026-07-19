@@ -26,13 +26,12 @@ public class Explosion {
     private final int width;
     private final int height;
 
+    private final long startTime;
     private final long fadeInDuration;
     private final long visibleDuration;
     private final long fadeOutDuration;
 
     private final boolean finalExplosion;
-
-    private long startTime;
 
     private Explosion(BufferedImage image,
                       int centerX,
@@ -42,46 +41,58 @@ public class Explosion {
                       long fadeInDuration,
                       long visibleDuration,
                       long fadeOutDuration,
-                      boolean finalExplosion) {
+                      boolean finalExplosion,
+                      long startTime) {
 
         this.image = image;
         this.centerX = centerX;
         this.centerY = centerY;
         this.width = width;
         this.height = height;
+
         this.fadeInDuration = fadeInDuration;
         this.visibleDuration = visibleDuration;
         this.fadeOutDuration = fadeOutDuration;
-        this.finalExplosion = finalExplosion;
 
-        this.startTime = System.currentTimeMillis();
+        this.finalExplosion = finalExplosion;
+        this.startTime = startTime;
     }
 
-    public static Explosion createNormal(int centerX, int centerY) {
+    public static Explosion createNormal(
+            int centerX,
+            int centerY,
+            long startTime) {
+
         return new Explosion(
                 NORMAL_IMAGE,
                 centerX,
                 centerY,
                 110,
                 110,
-                300,
+                350,
                 700,
-                100,
-                false
+                350,
+                false,
+                startTime
         );
     }
 
-    public static Explosion createFinal(int centerX, int centerY) {
+    public static Explosion createFinal(
+            int centerX,
+            int centerY,
+            long startTime) {
+
         return new Explosion(
                 FINAL_IMAGE,
                 centerX,
                 centerY,
                 200,
                 200,
-                1000,
+                800,
                 1200,
-                500,
-                true
+                800,
+                true,
+                startTime
         );
     }
 
@@ -91,10 +102,7 @@ public class Explosion {
         Graphics2D g2 = (Graphics2D) g.create();
 
         g2.setComposite(
-                AlphaComposite.getInstance(
-                        AlphaComposite.SRC_OVER,
-                        alpha
-                )
+                AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
         );
 
         int drawX = centerX - width / 2;
@@ -155,9 +163,5 @@ public class Explosion {
 
     public boolean isFinalExplosion() {
         return finalExplosion;
-    }
-
-    public void addPausedTime(long pausedTime) {
-        startTime += pausedTime;
     }
 }

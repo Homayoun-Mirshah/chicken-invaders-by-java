@@ -1,0 +1,105 @@
+package chickeninvaders.game;
+
+import chickeninvaders.entities.Bullet;
+import chickeninvaders.entities.Egg;
+import chickeninvaders.entities.Enemy;
+
+import java.awt.Rectangle;
+import java.util.List;
+
+public class CollisionManager {
+    private final PlayerManager playerManager;
+    private final ProjectileManager projectileManager;
+    private final LevelManager levelManager;
+
+    public CollisionManager(
+            PlayerManager playerManager,
+            ProjectileManager projectileManager,
+            LevelManager levelManager) {
+
+        this.playerManager = playerManager;
+        this.projectileManager = projectileManager;
+        this.levelManager = levelManager;
+    }
+
+    public int checkBulletEnemyCollisions(int panelWidth) {
+
+        List<Bullet> bullets = projectileManager.getBullets();
+        List<Enemy> enemies = levelManager.getEnemies();
+
+        int earnedScore = 0;
+
+        for (int i = bullets.size() - 1; i >= 0; i--) {
+
+            Bullet bullet = bullets.get(i);
+
+            for (int j = enemies.size() - 1; j >= 0; j--) {
+
+                Enemy enemy = enemies.get(j);
+
+                if (!bullet.getBounds().intersects(enemy.getBounds())) {
+                    continue;
+                }
+
+                enemy.takeDamage(1);
+                bullets.remove(i);
+
+                if (enemy.isDead()) {
+                    earnedScore += levelManager.defeatEnemy(j, true, panelWidth);
+                }
+
+                break;
+            }
+        }
+
+        return earnedScore;
+    }
+
+    public void checkEnemyPlayerCollisions(int panelWidth) {
+
+        if (!playerManager.canBeHit()) {
+            return;
+        }
+
+        List<Enemy> enemies = levelManager.getEnemies();
+        Rectangle playerBounds = playerManager.getBounds();
+
+        for (int i = enemies.size() - 1; i >= 0; i--) {
+
+            Enemy enemy = enemies.get(i);
+
+            if (!enemy.getBounds().intersects(playerBounds)) {
+                continue;
+            }
+
+            if (!enemy.isBoss()) {
+                levelManager.defeatEnemy(i, false, panelWidth);
+            }
+
+            playerManager.hit();
+            return;
+        }
+    }
+
+    public void checkEggPlayerCollisions() {
+        if (!playerManager.canBeHit()) {
+            return;
+        }
+
+        List<Egg> eggs = projectileManager.getEggs();
+        Rectangle playerBounds = playerManager.getBounds();
+
+        for (int i = eggs.size() - 1; i >= 0; i--) {
+
+            Egg egg = eggs.get(i);
+
+            if (!egg.getBounds().intersects(playerBounds)) {
+                continue;
+            }
+
+            eggs.remove(i);
+            playerManager.hit();
+            return;
+        }
+    }
+}
