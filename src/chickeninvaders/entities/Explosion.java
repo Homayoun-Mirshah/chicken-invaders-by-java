@@ -69,9 +69,9 @@ public class Explosion {
                 centerY,
                 110,
                 110,
-                300,
+                350,
                 700,
-                100,
+                350,
                 false,
                 startTime
         );
@@ -88,9 +88,9 @@ public class Explosion {
                 centerY,
                 200,
                 200,
-                1000,
+                800,
                 1200,
-                500,
+                800,
                 true,
                 startTime
         );
@@ -102,10 +102,7 @@ public class Explosion {
         Graphics2D g2 = (Graphics2D) g.create();
 
         g2.setComposite(
-                AlphaComposite.getInstance(
-                        AlphaComposite.SRC_OVER,
-                        alpha
-                )
+                AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
         );
 
         int drawX = centerX - width / 2;
