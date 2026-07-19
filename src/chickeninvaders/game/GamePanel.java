@@ -1,36 +1,27 @@
 package chickeninvaders.game;
 
 import chickeninvaders.app.GameMain;
-import chickeninvaders.model.User;
-import chickeninvaders.util.AssetManager;
-import chickeninvaders.util.FontManager;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
-import java.awt.image.BufferedImage;
 
 public class GamePanel extends JPanel implements KeyListener {
-    private static final long LEVEL_INTRO_DURATION = 2500;
-    private static final long LEVEL_INTRO_FADE_DURATION = 700;
-    private static final long RESUME_COUNTDOWN_DURATION = 3000;
 
     private final GameMain gameMain;
     private final Timer timer;
-    private final BufferedImage background;
     private final GameClock clock;
     private final InputState inputState;
     private final PlayerManager playerManager;
     private final ProjectileManager projectileManager;
     private final LevelManager levelManager;
     private final CollisionManager collisionManager;
+    private final BackgroundManager backgroundManager;
+    private final GameOverlay gameOverlay;
 
     private GameState state;
     private GameState stateBeforePause;
-
-    private long levelIntroStartTime;
-    private long resumeCountdownStartTime;
 
     private int score;
 
@@ -49,9 +40,8 @@ public class GamePanel extends JPanel implements KeyListener {
                 levelManager
         );
 
-        this.background = AssetManager.loadImage(
-                "/assets/images/background/background2.jpg"
-        );
+        this.backgroundManager = new BackgroundManager();
+        this.gameOverlay = new GameOverlay(clock);
 
         setFocusable(true);
         addKeyListener(this);
@@ -77,7 +67,7 @@ public class GamePanel extends JPanel implements KeyListener {
         projectileManager.resetForLevel();
         levelManager.startLevel(newLevel, getWidth());
 
-        levelIntroStartTime = clock.now();
+        gameOverlay.startLevelIntro();
         state = GameState.LEVEL_INTRO;
     }
 
@@ -171,10 +161,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void updateLevelIntro() {
-        long currentTime = clock.now();
-        long elapsedTime = currentTime - levelIntroStartTime;
-
-        if (elapsedTime >= LEVEL_INTRO_DURATION) {
+        if (gameOverlay.isLevelIntroFinished()) {
             state = GameState.LEVEL_ENTERING;
         }
     }
@@ -199,7 +186,10 @@ public class GamePanel extends JPanel implements KeyListener {
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
 
-        drawBackground(g);
+        int panelWidth = getWidth();
+        int panelHeight = getHeight();
+
+        backgroundManager.draw(g, panelWidth, panelHeight);
         levelManager.draw(g);
         projectileManager.draw(g);
 
@@ -208,241 +198,24 @@ public class GamePanel extends JPanel implements KeyListener {
 
         playerManager.draw(g, forcePlayerVisible);
 
-        drawHud(g);
-
-        if (state == GameState.LEVEL_INTRO) {
-            drawLevelIntro(g);
-        }
-
-        if (state == GameState.GAME_OVER) {
-            drawGameOver(g);
-        }
-
-        if (state == GameState.PAUSED) {
-            drawPauseScreen(g);
-        }
-
-        if (state == GameState.RESUME_COUNTDOWN) {
-            drawResumeCountdown(g);
-        }
-    }
-
-    private void drawBackground(Graphics g) {
-        if (background != null) {
-            g.drawImage(background, 0, 0, getWidth(), getHeight(), null);
-        } else {
-            g.setColor(Color.BLACK);
-            g.fillRect(0, 0, getWidth(), getHeight());
-        }
-    }
-
-    private void drawHud(Graphics g) {
-        User user = gameMain.getSession().getCurrentUser();
-        String username = user != null ? user.getUsername() : "Guest";
-
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("Arial", Font.BOLD, 16));
-
-        g.drawString("User: " + username, 20, 25);
-        g.drawString("Score: " + score, 20, 50);
-        g.drawString("Level: " + levelManager.getCurrentLevel(), 20, 75);
-        g.drawString("Lives: " + playerManager.getLives(), 20, 100);
-        g.drawString("Bullets: " + projectileManager.getBulletCount(), 20, 125);
-        g.drawString("Enemies: " + levelManager.getEnemyCount(), 20, 150);
-        g.drawString("Cells: " + levelManager.getCellCount(), 20, 175);
-    }
-
-    private void drawLevelIntro(Graphics g) {
-        long elapsedTime = clock.now() - levelIntroStartTime;
-
-        float alpha = 1.0f;
-
-        long fadeStartTime = LEVEL_INTRO_DURATION - LEVEL_INTRO_FADE_DURATION;
-
-        if (elapsedTime > fadeStartTime) {
-            alpha = 1.0f - (float) (elapsedTime - fadeStartTime) / LEVEL_INTRO_FADE_DURATION;
-        }
-
-        alpha = Math.clamp(alpha, 0.0f, 1.0f);
-
-        Graphics2D g2 = (Graphics2D) g.create();
-
-        g2.setComposite(
-                AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+        gameOverlay.drawHud(
+                g,
+                getCurrentUsername(),
+                score,
+                levelManager.getCurrentLevel(),
+                playerManager.getLives(),
+                projectileManager.getBulletCount(),
+                levelManager.getEnemyCount(),
+                levelManager.getCellCount()
         );
 
-        int boxWidth = 360;
-        int boxHeight = 140;
-
-        int boxX = (getWidth() - boxWidth) / 2;
-        int boxY = (getHeight() - boxHeight) / 2;
-
-        g2.setColor(new Color(0, 0, 0, 190));
-        g2.fillRoundRect(
-                boxX,
-                boxY,
-                boxWidth,
-                boxHeight,
-                30,
-                30
+        gameOverlay.drawStateOverlay(
+                g,
+                state,
+                panelWidth,
+                panelHeight,
+                levelManager.getCurrentLevel()
         );
-
-        String levelText = "LEVEL " + levelManager.getCurrentLevel();
-        String readyText = "GET READY!";
-
-        g2.setColor(Color.WHITE);
-        g2.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        42,
-                        "Arial"));
-
-        FontMetrics levelMetrics = g2.getFontMetrics();
-
-        int levelX = (getWidth() - levelMetrics.stringWidth(levelText)) / 2;
-
-        g2.drawString(
-                levelText,
-                levelX,
-                boxY + 60
-        );
-
-        g2.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        20,
-                        "Arial"));
-
-        FontMetrics readyMetrics = g2.getFontMetrics();
-
-        int readyX = (getWidth() - readyMetrics.stringWidth(readyText)) / 2;
-
-        g2.drawString(
-                readyText,
-                readyX,
-                boxY + 105
-        );
-
-        g2.dispose();
-    }
-
-    private void drawGameOver(Graphics g) {
-        g.setColor(new Color(0, 0, 0, 190));
-        g.fillRect(
-                0,
-                0,
-                getWidth(),
-                getHeight()
-        );
-
-        String title = "GAME OVER";
-        String message = "Press ESC to return to the Main Menu";
-
-        Font oldFont = g.getFont();
-
-        g.setColor(Color.RED);
-        g.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        42,
-                        "Arial"));
-
-        int titleX = (getWidth() - g.getFontMetrics().stringWidth(title)) / 2;
-
-        g.drawString(
-                title,
-                titleX,
-                getHeight() / 2
-        );
-
-        g.setColor(Color.WHITE);
-        g.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        20,
-                        "Arial"));
-
-        int messageX = (getWidth() - g.getFontMetrics().stringWidth(message)) / 2;
-
-        g.drawString(
-                message,
-                messageX,
-                getHeight() / 2 + 45
-        );
-
-        g.setFont(oldFont);
-    }
-
-    private void drawPauseScreen(Graphics g) {
-        g.setColor(new Color(0, 0, 0, 170));
-        g.fillRect(0, 0, getWidth(), getHeight());
-
-        String title = "PAUSED";
-        String message = "Press P to continue";
-
-        Font oldFont = g.getFont();
-
-        g.setColor(Color.WHITE);
-        g.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        44,
-                        "Arial"));
-
-        int titleX = (getWidth() - g.getFontMetrics().stringWidth(title)) / 2;
-        int titleY = getHeight() / 2;
-
-        g.drawString(title, titleX, titleY);
-
-        g.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        18,
-                        "Arial"));
-
-        int messageX = (getWidth() - g.getFontMetrics().stringWidth(message)) / 2;
-
-        g.drawString(
-                message,
-                messageX,
-                getHeight() / 2 + 45
-        );
-
-        g.setFont(oldFont);
-    }
-
-    private void drawResumeCountdown(Graphics g) {
-        long elapsedTime = System.currentTimeMillis() - resumeCountdownStartTime;
-
-        int countdownNumber;
-
-        if (elapsedTime < 1000) {
-            countdownNumber = 3;
-        } else if (elapsedTime < 2000) {
-            countdownNumber = 2;
-        } else {
-            countdownNumber = 1;
-        }
-
-        g.setColor(new Color(0, 0, 0, 140));
-        g.fillRect(0, 0, getWidth(), getHeight());
-
-        String numberText = String.valueOf(countdownNumber);
-        Font oldFont = g.getFont();
-
-        g.setFont(FontManager.loadFont
-                ("/assets/fonts/Sarpanch-Bold.ttf",
-                        Font.ITALIC,
-                        90,
-                        "Arial"));
-
-        g.setColor(Color.WHITE);
-
-        int numberX = (getWidth() - g.getFontMetrics().stringWidth(numberText)) / 2;
-        int numberY = getHeight() / 2 + g.getFontMetrics().getAscent() / 3;
-
-        g.drawString(numberText, numberX, numberY);
-        g.setFont(oldFont);
     }
 
     @Override
@@ -510,7 +283,7 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void startResumeCountdown() {
-        resumeCountdownStartTime = System.currentTimeMillis();
+        gameOverlay.startResumeCountdown();
 
         state = GameState.RESUME_COUNTDOWN;
 
@@ -519,14 +292,22 @@ public class GamePanel extends JPanel implements KeyListener {
     }
 
     private void updateResumeCountdown() {
-        long currentTime = System.currentTimeMillis();
-        long elapsedTime = currentTime - resumeCountdownStartTime;
-
-        if (elapsedTime < RESUME_COUNTDOWN_DURATION) {
+        if (!gameOverlay.isResumeCountdownFinished()) {
             return;
         }
 
         clock.resume();
         state = stateBeforePause;
+    }
+
+    private String getCurrentUsername() {
+        if (gameMain.getSession().getCurrentUser() == null) {
+            return "Guest";
+        }
+
+        return gameMain
+                .getSession()
+                .getCurrentUser()
+                .getUsername();
     }
 }
