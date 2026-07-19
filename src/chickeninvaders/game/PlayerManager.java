@@ -89,9 +89,9 @@ public class PlayerManager {
         }
     }
 
-    public boolean hit() {
+    public void hit() {
         if (!canBeHit()) {
-            return false;
+            return;
         }
 
         lives--;
@@ -120,7 +120,6 @@ public class PlayerManager {
 
         planeState = PlaneState.EXPLODING;
 
-        return true;
     }
 
     public void draw(Graphics g, boolean forcePlaneVisible) {
@@ -159,14 +158,13 @@ public class PlayerManager {
             return blinkNumber % 2 == 0;
         }
 
-        if (planeState == PlaneState.EXPLODING
-                && activeExplosion != null
-                && activeExplosion.isFinalExplosion()
-                && activeExplosion.isFadeInFinished(currentTime)) {
-            return false;
-        }
+        boolean hiddenByFinalExplosion =
+                planeState == PlaneState.EXPLODING
+                        && activeExplosion != null
+                        && activeExplosion.isFinalExplosion()
+                        && activeExplosion.isFadeInFinished(currentTime);
 
-        return true;
+        return !hiddenByFinalExplosion;
     }
 
     private boolean canMove() {

@@ -44,8 +44,4 @@ public class GameClock {
         pauseStartedAt = 0;
         totalPausedTime = 0;
     }
-
-    public boolean isPaused() {
-        return paused;
-    }
 }

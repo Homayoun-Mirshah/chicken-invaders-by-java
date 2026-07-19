@@ -251,8 +251,8 @@ public class GameEngine {
         levelManager.draw(g);
         projectileManager.draw(g);
 
-        boolean forcePlayerVisible = state == GameState.PAUSED
-                || state == GameState.RESUME_COUNTDOWN;
+        boolean forcePlayerVisible =
+                state == GameState.PAUSED || state == GameState.RESUME_COUNTDOWN;
 
         playerManager.draw(g, forcePlayerVisible);
 

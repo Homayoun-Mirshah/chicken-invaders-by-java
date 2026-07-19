@@ -71,7 +71,7 @@ public class LevelManager {
                         enemyX,
                         enemyY,
                         enemyType,
-                        levelConfig.getInitialCellCounter()
+                        levelConfig.initialCellCounter()
                 );
 
                 cells.add(cell);
@@ -91,8 +91,7 @@ public class LevelManager {
                 Enemy enemy = createEnemyForCell(
                         cell,
                         spawnX,
-                        spawnY,
-                        true
+                        spawnY
                 );
 
                 enemies.add(enemy);
@@ -111,8 +110,7 @@ public class LevelManager {
     }
 
     private Enemy createEnemyForCell(Cell cell,
-                                     int x, int y,
-                                     boolean movingToCell) {
+                                     int x, int y) {
 
         if (cell.getEnemyType() == EnemyType.FAST) {
             return new FastEnemy(
@@ -120,7 +118,7 @@ public class LevelManager {
                     y,
                     1,
                     cell,
-                    movingToCell
+                    true
             );
         }
 
@@ -129,7 +127,7 @@ public class LevelManager {
                 y,
                 2,
                 cell,
-                movingToCell
+                true
         );
     }
 
@@ -148,8 +146,7 @@ public class LevelManager {
         return createEnemyForCell(
                 cell,
                 spawnX,
-                spawnY,
-                true
+                spawnY
         );
     }
 
@@ -165,7 +162,7 @@ public class LevelManager {
             return;
         }
 
-        enemyMovementFraction += levelConfig.getHorizontalSpeed();
+        enemyMovementFraction += levelConfig.horizontalSpeed();
         int movementPixels = (int) enemyMovementFraction;
         enemyMovementFraction -= movementPixels;
 
@@ -195,7 +192,7 @@ public class LevelManager {
             if (reachedEdge) {
                 enemyDirection *= -1;
 
-                verticalMovement = levelConfig.getDropDistance();
+                verticalMovement = levelConfig.dropDistance();
             } else {
                 horizontalMovement = enemyDirection * movementPixels;
             }
@@ -325,14 +322,10 @@ public class LevelManager {
     }
 
     public long getEggDropInterval() {
-        return levelConfig.getEggDropInterval();
+        return levelConfig.eggDropInterval();
     }
 
     public int getClearBonus() {
-        return levelConfig.getClearBonus();
-    }
-
-    public int getEscapedEnemyCount() {
-        return escapedEnemyCount;
+        return levelConfig.clearBonus();
     }
 }
