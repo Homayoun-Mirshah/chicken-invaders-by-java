@@ -115,12 +115,12 @@ public class LevelManager {
                                      int x, int y) {
 
         if (cell.getEnemyType() == EnemyType.FAST) {
+
             return new FastEnemy(
                     x,
                     y,
                     1,
-                    cell,
-                    true
+                    cell
             );
         }
 
@@ -128,8 +128,7 @@ public class LevelManager {
                 x,
                 y,
                 2,
-                cell,
-                true
+                cell
         );
     }
 
