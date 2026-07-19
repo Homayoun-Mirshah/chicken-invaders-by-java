@@ -22,7 +22,8 @@ public class LevelManager {
 
     private final List<Enemy> enemies;
     private final List<Enemy> initialEnemies;
-    private final List<Cell> cells;
+
+    private Cell[][] cellGrid;
 
     private int currentLevel;
     private int enemyDirection;
@@ -35,7 +36,7 @@ public class LevelManager {
     public LevelManager() {
         enemies = new ArrayList<>();
         initialEnemies = new ArrayList<>();
-        cells = new ArrayList<>();
+        cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
     }
 
     public void startLevel(int newLevel, int panelWidth) {
@@ -49,7 +50,8 @@ public class LevelManager {
 
         enemies.clear();
         initialEnemies.clear();
-        cells.clear();
+
+        cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
 
         createEnemiesForCurrentLevel(panelWidth);
     }
@@ -74,7 +76,7 @@ public class LevelManager {
                         levelConfig.initialCellCounter()
                 );
 
-                cells.add(cell);
+                cellGrid[row][column] = cell;
 
                 int spawnX;
 
@@ -158,7 +160,7 @@ public class LevelManager {
 
     public void updateRunningEnemies(int panelWidth) {
 
-        if (enemies.isEmpty() || cells.isEmpty()) {
+        if (enemies.isEmpty()) {
             return;
         }
 
@@ -170,24 +172,7 @@ public class LevelManager {
         int verticalMovement = 0;
 
         if (movementPixels > 0) {
-            boolean reachedEdge = false;
-
-            int rightEdge = panelWidth - ENEMY_EDGE_MARGIN;
-
-            for (Cell cell : cells) {
-                int nextX = cell.getX() + enemyDirection * movementPixels;
-
-                boolean reachedRightEdge = enemyDirection > 0
-                        && nextX + cell.getWidth() >= rightEdge;
-
-                boolean reachedLeftEdge = enemyDirection < 0
-                        && nextX <= ENEMY_EDGE_MARGIN;
-
-                if (reachedRightEdge || reachedLeftEdge) {
-                    reachedEdge = true;
-                    break;
-                }
-            }
+            boolean reachedEdge = gridWillReachEdge(panelWidth, movementPixels);
 
             if (reachedEdge) {
                 enemyDirection *= -1;
@@ -197,9 +182,7 @@ public class LevelManager {
                 horizontalMovement = enemyDirection * movementPixels;
             }
 
-            for (Cell cell : cells) {
-                cell.move(horizontalMovement, verticalMovement);
-            }
+            moveCells(horizontalMovement, verticalMovement);
 
             for (Enemy enemy : enemies) {
                 if (!enemy.isMovingToCell()) {
@@ -212,6 +195,17 @@ public class LevelManager {
         // moving toward their moving cells.
         for (Enemy enemy : enemies) {
             enemy.update();
+        }
+    }
+
+    private void moveCells(int horizontalMovement, int verticalMovement) {
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+
+                if (cell != null) {
+                    cell.move(horizontalMovement, verticalMovement);
+                }
+            }
         }
     }
 
@@ -261,8 +255,6 @@ public class LevelManager {
         if (cell.needsReplacement()) {
             Enemy replacement = createReplacementEnemy(cell, panelWidth);
             enemies.add(replacement);
-        } else {
-            cells.remove(cell);
         }
 
         return earnedScore;
@@ -286,13 +278,40 @@ public class LevelManager {
 
             if (cell != null) {
                 cell.close();
-                cells.remove(cell);
             }
         }
     }
 
+    private boolean gridWillReachEdge(int panelWidth, int movementPixels) {
+
+        int rightEdge = panelWidth - ENEMY_EDGE_MARGIN;
+
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+
+                if (cell == null) {
+                    continue;
+                }
+
+                int nextX = cell.getX() + enemyDirection * movementPixels;
+
+                boolean reachedRightEdge =
+                        enemyDirection > 0 && nextX + cell.getWidth() >= rightEdge;
+
+                boolean reachedLeftEdge =
+                        enemyDirection < 0 && nextX <= ENEMY_EDGE_MARGIN;
+
+                if (reachedRightEdge || reachedLeftEdge) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public boolean isLevelComplete() {
-        return cells.isEmpty();
+        return getActiveCellCount() == 0;
     }
 
     public boolean isPerfectClear() {
@@ -317,8 +336,18 @@ public class LevelManager {
         return enemies.size();
     }
 
-    public int getCellCount() {
-        return cells.size();
+    public int getActiveCellCount() {
+        int activeCellCount = 0;
+
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+                if (cell.needsReplacement()) {
+                    activeCellCount++;
+                }
+            }
+        }
+
+        return activeCellCount;
     }
 
     public long getEggDropInterval() {

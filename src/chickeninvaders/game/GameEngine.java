@@ -248,6 +248,11 @@ public class GameEngine {
             String username) {
 
         backgroundManager.draw(g, panelWidth, panelHeight);
+
+        if (state == null) {
+            return;
+        }
+
         levelManager.draw(g);
         projectileManager.draw(g);
 
@@ -264,7 +269,7 @@ public class GameEngine {
                 playerManager.getLives(),
                 projectileManager.getBulletCount(),
                 levelManager.getEnemyCount(),
-                levelManager.getCellCount()
+                levelManager.getActiveCellCount()
         );
 
         gameOverlay.drawStateOverlay(
