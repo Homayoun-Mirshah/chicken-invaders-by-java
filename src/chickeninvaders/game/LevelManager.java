@@ -1,10 +1,6 @@
 package chickeninvaders.game;
 
-import chickeninvaders.entities.Cell;
-import chickeninvaders.entities.Enemy;
-import chickeninvaders.entities.EnemyType;
-import chickeninvaders.entities.FastEnemy;
-import chickeninvaders.entities.NormalEnemy;
+import chickeninvaders.entities.*;
 
 import java.awt.Graphics;
 import java.util.ArrayList;
@@ -14,10 +10,15 @@ import java.util.Random;
 public class LevelManager {
     private static final int ENEMY_EDGE_MARGIN = 20;
 
+    private static final int INITIAL_HORIZONTAL_OFFSET = 400;
+    private static final int INITIAL_TOP_MARGIN = 40 ;
+    private static final int INITIAL_ROW_GAP = 45;
+    private static final int INITIAL_COLUMN_DELAY_FRAMES = 12;
+
     private static final int GRID_ROWS = 5;
     private static final int GRID_COLUMNS = 8;
     private static final int GRID_START_X = 120;
-    private static final int GRID_START_Y = 80;
+    private static final int GRID_START_Y = 40;
     private static final int GRID_HORIZONTAL_GAP = 70;
     private static final int GRID_VERTICAL_GAP = 60;
     private static final int FAST_SHIFT_SPEED = 3;
@@ -48,7 +49,7 @@ public class LevelManager {
         initialEnemies = new ArrayList<>();
     }
 
-    public void startLevel(int newLevel, int panelWidth) {
+    public void startLevel(int newLevel) {
 
         currentLevel = newLevel;
         levelConfig = LevelConfig.forLevel(currentLevel);
@@ -68,10 +69,10 @@ public class LevelManager {
 
         cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
 
-        createEnemiesForCurrentLevel(panelWidth);
+        createEnemiesForCurrentLevel();
     }
 
-    private void createEnemiesForCurrentLevel(int panelWidth) {
+    private void createEnemiesForCurrentLevel() {
 
         for (int row = 0; row < GRID_ROWS; row++) {
 
@@ -93,22 +94,17 @@ public class LevelManager {
 
                 cellGrid[row][column] = cell;
 
-                int spawnX;
-
-                if ((row + column) % 2 == 0) {
-                    spawnX = -cell.getWidth();
-                } else {
-                    spawnX = panelWidth;
-                }
-
-                int spawnY = -cell.getHeight()
-                             - row * 25
-                             - column * 8;
+                int spawnX = getInitialSpawnX(cell);
+                int spawnY = getInitialSpawnY(cell);
 
                 Enemy enemy = createEnemyForCell(
                         cell,
                         spawnX,
                         spawnY
+                );
+
+                enemy.setMovementDelayFrames(
+                        getInitialDelayFrames(column)
                 );
 
                 enemies.add(enemy);
@@ -117,24 +113,69 @@ public class LevelManager {
         }
     }
 
+    private int getInitialSpawnX(Cell cell) {
+        boolean isInLeftHalf = cell.getColumn() < GRID_COLUMNS / 2;
+
+        int horizontalOffset = isInLeftHalf ?
+                - INITIAL_HORIZONTAL_OFFSET : INITIAL_HORIZONTAL_OFFSET;
+
+        return cell.getX() + horizontalOffset;
+    }
+
+    private int getInitialSpawnY(Cell cell) {
+        int rowsAboveBottom = GRID_ROWS - cell.getRow() - 1;
+
+        return -cell.getHeight()
+                - INITIAL_TOP_MARGIN
+                - rowsAboveBottom * INITIAL_ROW_GAP;
+    }
+
+    private int getInitialDelayFrames(int column) {
+
+        int leftCenterColumn = GRID_COLUMNS / 2 - 1;
+        int rightCenterColumn = GRID_COLUMNS / 2;
+
+        int distanceFromCenter =
+                Math.min(
+                        Math.abs(column - leftCenterColumn),
+                        Math.abs(column - rightCenterColumn)
+                );
+
+        return distanceFromCenter * INITIAL_COLUMN_DELAY_FRAMES;
+    }
+
     private EnemyType chooseEnemyType(int row, int column) {
 
-        if (currentLevel == 2 && (row + column) % 2 != 0) {
+        boolean alternateCell = (row + column) % 2 != 0;
+
+        if (currentLevel == 2 && alternateCell) {
             return EnemyType.FAST;
+        }
+
+        if (currentLevel == 3 && alternateCell) {
+            return EnemyType.ZIGZAG;
         }
 
         return EnemyType.NORMAL;
     }
 
-    private Enemy createEnemyForCell(Cell cell,
-                                     int x, int y) {
+    private Enemy createEnemyForCell(Cell cell, int x, int y) {
+        EnemyType enemyType = cell.getEnemyType();
 
-        if (cell.getEnemyType() == EnemyType.FAST) {
-
+        if (enemyType == EnemyType.FAST) {
             return new FastEnemy(
                     x,
                     y,
                     1,
+                    cell
+            );
+        }
+
+        if (enemyType == EnemyType.ZIGZAG) {
+            return new ZigzagEnemy(
+                    x,
+                    y,
+                    2,
                     cell
             );
         }

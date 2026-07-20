@@ -1,8 +1,6 @@
 package chickeninvaders.game;
 
-import chickeninvaders.entities.Bullet;
-import chickeninvaders.entities.Egg;
-import chickeninvaders.entities.Enemy;
+import chickeninvaders.entities.*;
 
 import java.awt.Graphics;
 import java.util.ArrayList;
@@ -116,7 +114,16 @@ public class ProjectileManager {
         int eggY = selectedEnemy.getY()
                 + selectedEnemy.getHeight();
 
-        eggs.add(new Egg(eggX, eggY, 0, NORMAL_EGG_SPEED));
+        if (selectedEnemy instanceof ZigzagEnemy) {
+            eggs.add(
+                    new ZigzagEgg(eggX, eggY, NORMAL_EGG_SPEED)
+            );
+
+        } else {
+            eggs.add(
+                    new Egg(eggX, eggY, 0, NORMAL_EGG_SPEED)
+            );
+        }
 
         lastEggDropTime = currentTime;
     }

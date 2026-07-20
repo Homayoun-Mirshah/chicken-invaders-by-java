@@ -21,6 +21,7 @@ public abstract class Enemy {
     protected boolean movingToCell;
 
     private int cellMoveSpeed;
+    private int movementDelayFrames;
 
 
     public Enemy(int x, int y,
@@ -39,7 +40,9 @@ public abstract class Enemy {
         this.image = image;
         this.cell = cell;
         this.cellMoveSpeed = cellMoveSpeed;
+
         movingToCell = cell != null;
+        movementDelayFrames = 0;
     }
 
     public void update() {
@@ -47,8 +50,12 @@ public abstract class Enemy {
             return;
         }
 
-        x = moveTowards(x, cell.getX(), cellMoveSpeed);
-        y = moveTowards(y, cell.getY(), cellMoveSpeed);
+        if (movementDelayFrames > 0) {
+            movementDelayFrames--;
+            return;
+        }
+
+        updateCellMovement();
 
         if (x == cell.getX() && y == cell.getY()) {
             movingToCell = false;
@@ -76,6 +83,20 @@ public abstract class Enemy {
         y += deltaY;
     }
 
+    protected void updateCellMovement() {
+        x = moveTowards(
+                x,
+                cell.getX(),
+                cellMoveSpeed
+        );
+
+        y = moveTowards(
+                y,
+                cell.getY(),
+                cellMoveSpeed
+        );
+    }
+
     private int moveTowards(int current, int target, int speed) {
         if (current < target) {
             return Math.min(current + speed, target);
@@ -96,6 +117,7 @@ public abstract class Enemy {
 
         cell = newCell;
         cellMoveSpeed = moveSpeed;
+        movementDelayFrames = 0;
         movingToCell = true;
     }
 
@@ -145,5 +167,13 @@ public abstract class Enemy {
 
     public Cell getCell() {
         return cell;
+    }
+
+    protected int getCellMoveSpeed() {
+        return cellMoveSpeed;
+    }
+
+    public void setMovementDelayFrames(int delayFrames) {
+        movementDelayFrames = Math.max(0, delayFrames);
     }
 }

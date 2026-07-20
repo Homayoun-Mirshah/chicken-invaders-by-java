@@ -14,11 +14,11 @@ public class Egg {
     private static final BufferedImage IMAGE =
             AssetManager.loadImage("/assets/images/chicken/egg.png");
 
-    private double x;
-    private double y;
+    protected double x;
+    protected double y;
 
-    private final double velocityX;
-    private final double velocityY;
+    protected final double velocityX;
+    protected final double velocityY;
 
     public Egg(double x, double y, double velocityX, double velocityY) {
         this.x = x;
