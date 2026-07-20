@@ -121,13 +121,14 @@ public class GameEngine {
 
             state = GameState.RUNNING;
 
+            levelManager.startFastShiftTimer(clock.now());
             projectileManager.startEnemyAttackTimer();
         }
     }
 
     private void updateRunning(int panelWidth, int panelHeight) {
 
-        levelManager.updateRunningEnemies(panelWidth);
+        levelManager.updateRunningEnemies(panelWidth, clock.now());
         projectileManager.tryDropEnemyEgg(
                 levelManager.getEnemies(),
                 levelManager.getEggDropInterval(),
