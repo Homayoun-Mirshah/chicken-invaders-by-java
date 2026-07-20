@@ -13,7 +13,7 @@ public class LevelManager {
     private static final int INITIAL_HORIZONTAL_OFFSET = 400;
     private static final int INITIAL_TOP_MARGIN = 40 ;
     private static final int INITIAL_ROW_GAP = 45;
-    private static final int INITIAL_COLUMN_DELAY_FRAMES = 30;
+    private static final int INITIAL_COLUMN_DELAY_FRAMES = 12;
 
     private static final int GRID_ROWS = 5;
     private static final int GRID_COLUMNS = 8;
@@ -49,7 +49,7 @@ public class LevelManager {
         initialEnemies = new ArrayList<>();
     }
 
-    public void startLevel(int newLevel, int panelWidth) {
+    public void startLevel(int newLevel) {
 
         currentLevel = newLevel;
         levelConfig = LevelConfig.forLevel(currentLevel);
@@ -69,10 +69,10 @@ public class LevelManager {
 
         cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
 
-        createEnemiesForCurrentLevel(panelWidth);
+        createEnemiesForCurrentLevel();
     }
 
-    private void createEnemiesForCurrentLevel(int panelWidth) {
+    private void createEnemiesForCurrentLevel() {
 
         for (int row = 0; row < GRID_ROWS; row++) {
 
@@ -94,7 +94,7 @@ public class LevelManager {
 
                 cellGrid[row][column] = cell;
 
-                int spawnX = getInitialSpawnX(cell, panelWidth);
+                int spawnX = getInitialSpawnX(cell);
                 int spawnY = getInitialSpawnY(cell);
 
                 Enemy enemy = createEnemyForCell(
@@ -103,23 +103,23 @@ public class LevelManager {
                         spawnY
                 );
 
+                enemy.setMovementDelayFrames(
+                        getInitialDelayFrames(column)
+                );
+
                 enemies.add(enemy);
                 initialEnemies.add(enemy);
             }
         }
     }
 
-    private int getInitialSpawnX(Cell cell, int panelWidth) {
+    private int getInitialSpawnX(Cell cell) {
         boolean isInLeftHalf = cell.getColumn() < GRID_COLUMNS / 2;
 
         int horizontalOffset = isInLeftHalf ?
                 - INITIAL_HORIZONTAL_OFFSET : INITIAL_HORIZONTAL_OFFSET;
 
-        int spawnX = cell.getX() + horizontalOffset;
-        int maximumX = panelWidth - cell.getWidth();
-
-        //return Math.clamp(spawnX, 0, maximumX);
-        return spawnX;
+        return cell.getX() + horizontalOffset;
     }
 
     private int getInitialSpawnY(Cell cell) {
@@ -146,21 +146,36 @@ public class LevelManager {
 
     private EnemyType chooseEnemyType(int row, int column) {
 
-        if (currentLevel == 2 && (row + column) % 2 != 0) {
+        boolean alternateCell = (row + column) % 2 != 0;
+
+        if (currentLevel == 2 && alternateCell) {
             return EnemyType.FAST;
+        }
+
+        if (currentLevel == 3 && alternateCell) {
+            return EnemyType.ZIGZAG;
         }
 
         return EnemyType.NORMAL;
     }
 
     private Enemy createEnemyForCell(Cell cell, int x, int y) {
+        EnemyType enemyType = cell.getEnemyType();
 
-        if (cell.getEnemyType() == EnemyType.FAST) {
-
+        if (enemyType == EnemyType.FAST) {
             return new FastEnemy(
                     x,
                     y,
                     1,
+                    cell
+            );
+        }
+
+        if (enemyType == EnemyType.ZIGZAG) {
+            return new ZigzagEnemy(
+                    x,
+                    y,
+                    2,
                     cell
             );
         }

@@ -11,7 +11,7 @@ public record LevelConfig(int initialCellCounter,
         if (level == 1) {
             return new LevelConfig(
                     2,
-                    1.0,
+                    0.5,
                     20,
                     3000,
                     0,
@@ -22,10 +22,21 @@ public record LevelConfig(int initialCellCounter,
         if (level == 2) {
             return new LevelConfig(
                     2,
-                    1.5,
+                    0.75,
                     20,
                     2000,
                     3000,
+                    200
+            );
+        }
+
+        if (level == 3) {
+            return new LevelConfig(
+                    3,
+                    1,
+                    25,
+                    1500,
+                    0,
                     200
             );
         }

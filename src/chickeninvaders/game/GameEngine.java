@@ -46,13 +46,13 @@ public class GameEngine {
         playerManager.startNewGame(panelWidth, panelHeight);
         projectileManager.startNewGame();
 
-        startLevel(1, panelWidth);
+        startLevel(1);
     }
 
-    private void startLevel(int newLevel, int panelWidth) {
+    private void startLevel(int newLevel) {
 
         projectileManager.resetForLevel();
-        levelManager.startLevel(newLevel, panelWidth);
+        levelManager.startLevel(newLevel);
         gameOverlay.startLevelIntro();
 
         state = GameState.LEVEL_INTRO;
@@ -113,7 +113,7 @@ public class GameEngine {
         collisionManager.checkEnemyPlayerCollisions(panelWidth);
 
         if (!playerManager.isExploding()) {
-            checkLevelComplete(panelWidth);
+            checkLevelComplete();
         }
 
         if (state == GameState.LEVEL_ENTERING
@@ -145,11 +145,11 @@ public class GameEngine {
         levelManager.removeEscapedEnemies(panelHeight);
 
         if (!playerManager.isExploding()) {
-            checkLevelComplete(panelWidth);
+            checkLevelComplete();
         }
     }
 
-    private void checkLevelComplete(int panelWidth) {
+    private void checkLevelComplete() {
 
         if (!levelManager.isLevelComplete()) {
             return;
@@ -157,12 +157,12 @@ public class GameEngine {
 
         int completedLevel = levelManager.getCurrentLevel();
 
-        if (completedLevel == 1) {
+        if (completedLevel == 1 || completedLevel == 2) {
             if (levelManager.isPerfectClear()) {
                 score += levelManager.getClearBonus();
             }
 
-            startLevel(2, panelWidth);
+            startLevel(completedLevel + 1);
         }
     }
 
