@@ -4,6 +4,7 @@ public record LevelConfig(int initialCellCounter,
                           double horizontalSpeed,
                           int dropDistance,
                           long eggDropInterval,
+                          long fastShiftInterval,
                           int clearBonus) {
 
     public static LevelConfig forLevel(int level) {
@@ -13,6 +14,7 @@ public record LevelConfig(int initialCellCounter,
                     1.0,
                     20,
                     3000,
+                    0,
                     200
             );
         }
@@ -23,6 +25,7 @@ public record LevelConfig(int initialCellCounter,
                     1.5,
                     20,
                     2000,
+                    3000,
                     200
             );
         }

@@ -3,7 +3,8 @@ package chickeninvaders.entities;
 public class Cell {
     private final int row;
     private final int column;
-    private final EnemyType enemyType;
+
+    private EnemyType enemyType;
 
     private int x;
     private int y;
@@ -40,6 +41,18 @@ public class Cell {
 
     public void close() {
         remainingEnemies = 0;
+    }
+
+    public void swapContentWith(Cell other) {
+        EnemyType temporaryType = enemyType;
+
+        enemyType = other.enemyType;
+        other.enemyType = temporaryType;
+
+        int temporaryRemainingEnemies = remainingEnemies;
+
+        remainingEnemies = other.remainingEnemies;
+        other.remainingEnemies = temporaryRemainingEnemies;
     }
 
     public int getRow() {

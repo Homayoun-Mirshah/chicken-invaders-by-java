@@ -9,6 +9,7 @@ import chickeninvaders.entities.NormalEnemy;
 import java.awt.Graphics;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class LevelManager {
     private static final int ENEMY_EDGE_MARGIN = 20;
@@ -19,23 +20,32 @@ public class LevelManager {
     private static final int GRID_START_Y = 80;
     private static final int GRID_HORIZONTAL_GAP = 70;
     private static final int GRID_VERTICAL_GAP = 60;
+    private static final int FAST_SHIFT_SPEED = 3;
+
+    private final Random random;
 
     private final List<Enemy> enemies;
     private final List<Enemy> initialEnemies;
-    private final List<Cell> cells;
+
+    private LevelConfig levelConfig;
+    private Cell[][] cellGrid;
+    private FastEnemy shiftingFastEnemy;
+    private Enemy shiftingOtherEnemy;
+
+    private boolean fastShiftTimerStarted;
 
     private int currentLevel;
     private int enemyDirection;
     private int escapedEnemyCount;
 
+    private long lastFastShiftTime;
+
     private double enemyMovementFraction;
 
-    private LevelConfig levelConfig;
-
     public LevelManager() {
+        random = new Random();
         enemies = new ArrayList<>();
         initialEnemies = new ArrayList<>();
-        cells = new ArrayList<>();
     }
 
     public void startLevel(int newLevel, int panelWidth) {
@@ -47,9 +57,16 @@ public class LevelManager {
         enemyMovementFraction = 0;
         escapedEnemyCount = 0;
 
+        shiftingFastEnemy = null;
+        shiftingOtherEnemy = null;
+
+        lastFastShiftTime = 0;
+        fastShiftTimerStarted = false;
+
         enemies.clear();
         initialEnemies.clear();
-        cells.clear();
+
+        cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
 
         createEnemiesForCurrentLevel(panelWidth);
     }
@@ -74,7 +91,7 @@ public class LevelManager {
                         levelConfig.initialCellCounter()
                 );
 
-                cells.add(cell);
+                cellGrid[row][column] = cell;
 
                 int spawnX;
 
@@ -113,12 +130,12 @@ public class LevelManager {
                                      int x, int y) {
 
         if (cell.getEnemyType() == EnemyType.FAST) {
+
             return new FastEnemy(
                     x,
                     y,
                     1,
-                    cell,
-                    true
+                    cell
             );
         }
 
@@ -126,8 +143,7 @@ public class LevelManager {
                 x,
                 y,
                 2,
-                cell,
-                true
+                cell
         );
     }
 
@@ -156,11 +172,14 @@ public class LevelManager {
         }
     }
 
-    public void updateRunningEnemies(int panelWidth) {
+    public void updateRunningEnemies(int panelWidth, long currentTime) {
 
-        if (enemies.isEmpty() || cells.isEmpty()) {
+        if (enemies.isEmpty()) {
             return;
         }
+
+        updateFastShiftState();
+        tryStartFastShift(currentTime);
 
         enemyMovementFraction += levelConfig.horizontalSpeed();
         int movementPixels = (int) enemyMovementFraction;
@@ -170,24 +189,7 @@ public class LevelManager {
         int verticalMovement = 0;
 
         if (movementPixels > 0) {
-            boolean reachedEdge = false;
-
-            int rightEdge = panelWidth - ENEMY_EDGE_MARGIN;
-
-            for (Cell cell : cells) {
-                int nextX = cell.getX() + enemyDirection * movementPixels;
-
-                boolean reachedRightEdge = enemyDirection > 0
-                        && nextX + cell.getWidth() >= rightEdge;
-
-                boolean reachedLeftEdge = enemyDirection < 0
-                        && nextX <= ENEMY_EDGE_MARGIN;
-
-                if (reachedRightEdge || reachedLeftEdge) {
-                    reachedEdge = true;
-                    break;
-                }
-            }
+            boolean reachedEdge = gridWillReachEdge(panelWidth, movementPixels);
 
             if (reachedEdge) {
                 enemyDirection *= -1;
@@ -197,9 +199,7 @@ public class LevelManager {
                 horizontalMovement = enemyDirection * movementPixels;
             }
 
-            for (Cell cell : cells) {
-                cell.move(horizontalMovement, verticalMovement);
-            }
+            moveCells(horizontalMovement, verticalMovement);
 
             for (Enemy enemy : enemies) {
                 if (!enemy.isMovingToCell()) {
@@ -212,6 +212,17 @@ public class LevelManager {
         // moving toward their moving cells.
         for (Enemy enemy : enemies) {
             enemy.update();
+        }
+    }
+
+    private void moveCells(int horizontalMovement, int verticalMovement) {
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+
+                if (cell != null) {
+                    cell.move(horizontalMovement, verticalMovement);
+                }
+            }
         }
     }
 
@@ -228,6 +239,115 @@ public class LevelManager {
         }
 
         return initialEnemies.isEmpty();
+    }
+
+    private void tryStartFastShift(long currentTime) {
+        long shiftInterval = levelConfig.fastShiftInterval();
+
+        if (shiftInterval <= 0
+                || !fastShiftTimerStarted
+                || fastShiftInProgress()) {
+
+            return;
+        }
+
+        if (currentTime - lastFastShiftTime < shiftInterval) {
+            return;
+        }
+
+        FastEnemy fastEnemy = chooseSettledFastEnemy();
+
+        if (fastEnemy == null) {
+            lastFastShiftTime = currentTime;
+            return;
+        }
+
+        Cell sourceCell = fastEnemy.getCell();
+
+        int direction = random.nextBoolean() ? 1 : -1;
+        int targetColumn = sourceCell.getColumn() + direction;
+
+        if (targetColumn < 0 || targetColumn >= GRID_COLUMNS) {
+            direction *= -1;
+            targetColumn = sourceCell.getColumn() + direction;
+        }
+
+        Cell targetCell = cellGrid[sourceCell.getRow()][targetColumn];
+
+        Enemy targetEnemy = findEnemyInCell(targetCell);
+
+        if (targetEnemy != null && targetEnemy.isMovingToCell()) {
+            lastFastShiftTime = currentTime;
+            return;
+        }
+
+        sourceCell.swapContentWith(targetCell);
+        fastEnemy.moveToCell(targetCell, FAST_SHIFT_SPEED);
+
+        if (targetEnemy != null) {
+            targetEnemy.moveToCell(sourceCell, FAST_SHIFT_SPEED);
+        }
+
+        shiftingFastEnemy = fastEnemy;
+        shiftingOtherEnemy = targetEnemy;
+
+        lastFastShiftTime = currentTime;
+    }
+
+    public void startFastShiftTimer(
+            long currentTime) {
+
+        lastFastShiftTime = currentTime;
+        fastShiftTimerStarted = true;
+    }
+
+    private FastEnemy chooseSettledFastEnemy() {
+        List<FastEnemy> candidates = new ArrayList<>();
+
+        for (Enemy enemy : enemies) {
+            if (enemy instanceof FastEnemy fastEnemy && !fastEnemy.isMovingToCell()) {
+
+                candidates.add(fastEnemy);
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            return null;
+        }
+
+        int randomIndex = random.nextInt(candidates.size());
+
+        return candidates.get(randomIndex);
+    }
+
+    private Enemy findEnemyInCell(Cell targetCell) {
+        for (Enemy enemy : enemies) {
+            if (enemy.getCell() == targetCell) {
+                return enemy;
+            }
+        }
+
+        return null;
+    }
+
+    private void updateFastShiftState() {
+        if (shiftingFastEnemy == null) {
+            return;
+        }
+
+        boolean fastEnemyFinished =
+                !enemies.contains(shiftingFastEnemy)
+                        || !shiftingFastEnemy.isMovingToCell();
+
+        boolean otherEnemyFinished =
+                shiftingOtherEnemy == null
+                        || !enemies.contains(shiftingOtherEnemy)
+                        || !shiftingOtherEnemy.isMovingToCell();
+
+        if (fastEnemyFinished && otherEnemyFinished) {
+            shiftingFastEnemy = null;
+            shiftingOtherEnemy = null;
+        }
     }
 
     public int defeatEnemy(
@@ -261,8 +381,6 @@ public class LevelManager {
         if (cell.needsReplacement()) {
             Enemy replacement = createReplacementEnemy(cell, panelWidth);
             enemies.add(replacement);
-        } else {
-            cells.remove(cell);
         }
 
         return earnedScore;
@@ -286,13 +404,40 @@ public class LevelManager {
 
             if (cell != null) {
                 cell.close();
-                cells.remove(cell);
             }
         }
     }
 
+    private boolean gridWillReachEdge(int panelWidth, int movementPixels) {
+
+        int rightEdge = panelWidth - ENEMY_EDGE_MARGIN;
+
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+
+                if (cell == null) {
+                    continue;
+                }
+
+                int nextX = cell.getX() + enemyDirection * movementPixels;
+
+                boolean reachedRightEdge =
+                        enemyDirection > 0 && nextX + cell.getWidth() >= rightEdge;
+
+                boolean reachedLeftEdge =
+                        enemyDirection < 0 && nextX <= ENEMY_EDGE_MARGIN;
+
+                if (reachedRightEdge || reachedLeftEdge) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public boolean isLevelComplete() {
-        return cells.isEmpty();
+        return getActiveCellCount() == 0;
     }
 
     public boolean isPerfectClear() {
@@ -303,6 +448,10 @@ public class LevelManager {
         for (Enemy enemy : enemies) {
             enemy.draw(g);
         }
+    }
+
+    private boolean fastShiftInProgress() {
+        return shiftingFastEnemy != null;
     }
 
     List<Enemy> getEnemies() {
@@ -317,8 +466,18 @@ public class LevelManager {
         return enemies.size();
     }
 
-    public int getCellCount() {
-        return cells.size();
+    public int getActiveCellCount() {
+        int activeCellCount = 0;
+
+        for (Cell[] row : cellGrid) {
+            for (Cell cell : row) {
+                if (cell.needsReplacement()) {
+                    activeCellCount++;
+                }
+            }
+        }
+
+        return activeCellCount;
     }
 
     public long getEggDropInterval() {

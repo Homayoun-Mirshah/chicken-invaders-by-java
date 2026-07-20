@@ -121,13 +121,14 @@ public class GameEngine {
 
             state = GameState.RUNNING;
 
+            levelManager.startFastShiftTimer(clock.now());
             projectileManager.startEnemyAttackTimer();
         }
     }
 
     private void updateRunning(int panelWidth, int panelHeight) {
 
-        levelManager.updateRunningEnemies(panelWidth);
+        levelManager.updateRunningEnemies(panelWidth, clock.now());
         projectileManager.tryDropEnemyEgg(
                 levelManager.getEnemies(),
                 levelManager.getEggDropInterval(),
@@ -248,6 +249,11 @@ public class GameEngine {
             String username) {
 
         backgroundManager.draw(g, panelWidth, panelHeight);
+
+        if (state == null) {
+            return;
+        }
+
         levelManager.draw(g);
         projectileManager.draw(g);
 
@@ -264,7 +270,7 @@ public class GameEngine {
                 playerManager.getLives(),
                 projectileManager.getBulletCount(),
                 levelManager.getEnemyCount(),
-                levelManager.getCellCount()
+                levelManager.getActiveCellCount()
         );
 
         gameOverlay.drawStateOverlay(

@@ -6,8 +6,6 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 public abstract class Enemy {
-    private static final int CELL_ENTRY_SPEED = 4;
-
     protected int x;
     protected int y;
 
@@ -22,13 +20,15 @@ public abstract class Enemy {
     protected Cell cell;
     protected boolean movingToCell;
 
+    private int cellMoveSpeed;
+
 
     public Enemy(int x, int y,
                  int width, int height,
                  int hp, int scoreValue,
                  BufferedImage image,
                  Cell cell,
-                 boolean movingToCell) {
+                 int cellMoveSpeed) {
 
         this.x = x;
         this.y = y;
@@ -38,7 +38,8 @@ public abstract class Enemy {
         this.scoreValue = scoreValue;
         this.image = image;
         this.cell = cell;
-        this.movingToCell = movingToCell;
+        this.cellMoveSpeed = cellMoveSpeed;
+        movingToCell = cell != null;
     }
 
     public void update() {
@@ -46,8 +47,8 @@ public abstract class Enemy {
             return;
         }
 
-        x = moveTowards(x, cell.getX(), CELL_ENTRY_SPEED);
-        y = moveTowards(y, cell.getY(), CELL_ENTRY_SPEED);
+        x = moveTowards(x, cell.getX(), cellMoveSpeed);
+        y = moveTowards(y, cell.getY(), cellMoveSpeed);
 
         if (x == cell.getX() && y == cell.getY()) {
             movingToCell = false;
@@ -85,6 +86,17 @@ public abstract class Enemy {
         }
 
         return current;
+    }
+
+    public void moveToCell(Cell newCell, int moveSpeed) {
+
+        if (newCell == null) {
+            return;
+        }
+
+        cell = newCell;
+        cellMoveSpeed = moveSpeed;
+        movingToCell = true;
     }
 
     public void takeDamage(int damage) {
