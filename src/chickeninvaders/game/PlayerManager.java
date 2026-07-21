@@ -3,11 +3,13 @@ package chickeninvaders.game;
 import chickeninvaders.entities.Explosion;
 import chickeninvaders.entities.Plane;
 
-import java.awt.Graphics;
-import java.awt.Rectangle;
+import java.awt.*;
 
 public class PlayerManager {
     private static final int INITIAL_LIVES = 3;
+    private static final int MAX_LIVES = 5;
+
+    private static final long SHIELD_DURATION = 10_000;
 
     private static final long BLINK_DURATION = 3000;
     private static final long BLINK_INTERVAL = 120;
@@ -20,7 +22,9 @@ public class PlayerManager {
     private Explosion activeExplosion;
 
     private int lives;
+
     private long blinkStartTime;
+    private long shieldEndTime;
 
     public PlayerManager(GameClock clock, InputState inputState) {
         this.clock = clock;
@@ -41,6 +45,7 @@ public class PlayerManager {
         planeState = PlaneState.NORMAL;
         activeExplosion = null;
         blinkStartTime = 0;
+        shieldEndTime = 0;
     }
 
     public void update(int panelWidth, int panelHeight) {
@@ -131,6 +136,10 @@ public class PlayerManager {
         long currentTime = clock.now();
 
         if (shouldDrawPlane(forcePlaneVisible, currentTime)) {
+            if (isShieldActive()) {
+                drawShield(g);
+            }
+
             plane.draw(g);
         }
 
@@ -167,6 +176,36 @@ public class PlayerManager {
         return !hiddenByFinalExplosion;
     }
 
+    private void drawShield(Graphics g) {
+        Rectangle planeBounds = plane.getBounds();
+
+        Graphics2D g2 = (Graphics2D) g.create();
+
+        float alpha =
+                (float) (0.55 + 0.20 * Math.sin(clock.now() / 120.0));
+
+        g2.setComposite(
+                AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+        );
+
+        g2.setColor(
+                new Color(80, 220, 255)
+        );
+
+        g2.setStroke(new BasicStroke(3f));
+
+        int shieldMargin = 9;
+
+        g2.drawOval(
+                planeBounds.x - shieldMargin,
+                planeBounds.y - shieldMargin,
+                planeBounds.width + shieldMargin * 2,
+                planeBounds.height + shieldMargin * 2
+        );
+
+        g2.dispose();
+    }
+
     private boolean canMove() {
         return plane != null
                 && (planeState == PlaneState.NORMAL
@@ -175,7 +214,8 @@ public class PlayerManager {
 
     public boolean canBeHit() {
         return plane != null
-                && planeState == PlaneState.NORMAL;
+                && planeState == PlaneState.NORMAL
+                && !isShieldActive();
     }
 
     public boolean canShoot() {
@@ -218,5 +258,38 @@ public class PlayerManager {
 
     public int getLives() {
         return lives;
+    }
+
+    public void addLife() {
+        if (lives < MAX_LIVES) {
+            lives++;
+        }
+    }
+
+    public void activateShield() {
+        shieldEndTime =
+                clock.now()
+                        + SHIELD_DURATION;
+    }
+
+    public boolean isShieldActive() {
+        return clock.now()
+                < shieldEndTime;
+    }
+
+    public long getShieldRemainingTime() {
+        return Math.max(
+                0,
+                shieldEndTime
+                        - clock.now()
+        );
+    }
+
+    public boolean canCollectPowerUps() {
+        return plane != null
+                && (planeState
+                == PlaneState.NORMAL
+                || planeState
+                == PlaneState.BLINKING);
     }
 }

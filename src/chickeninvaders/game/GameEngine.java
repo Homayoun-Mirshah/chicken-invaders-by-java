@@ -1,10 +1,13 @@
 package chickeninvaders.game;
 
 import chickeninvaders.entities.Boss;
+import chickeninvaders.entities.PowerUpType;
 
 import java.awt.*;
 
 public class GameEngine {
+    private static final long FREEZE_DURATION = 3_000;
+
     private final GameClock clock;
     private final InputState inputState;
 
@@ -15,11 +18,14 @@ public class GameEngine {
 
     private final BackgroundManager backgroundManager;
     private final GameOverlay gameOverlay;
+    private final PowerUpManager powerUpManager;
 
     private GameState state;
     private GameState stateBeforePause;
 
     private int score;
+
+    private long freezeEndTime;
 
     public GameEngine() {
         clock = new GameClock();
@@ -28,10 +34,13 @@ public class GameEngine {
         playerManager = new PlayerManager(clock, inputState);
         projectileManager = new ProjectileManager(clock,inputState);
         levelManager = new LevelManager();
+        powerUpManager = new PowerUpManager();
+
         collisionManager = new CollisionManager(
                 playerManager,
                 projectileManager,
-                levelManager
+                levelManager,
+                powerUpManager
         );
 
         backgroundManager = new BackgroundManager();
@@ -44,9 +53,11 @@ public class GameEngine {
         inputState.clear();
 
         score = 0;
+        freezeEndTime = 0;
 
         playerManager.startNewGame(panelWidth, panelHeight);
         projectileManager.startNewGame();
+        powerUpManager.startNewGame();
 
         startLevel(1, panelWidth);
     }
@@ -54,6 +65,8 @@ public class GameEngine {
     private void startLevel(int newLevel, int panelWidth) {
 
         projectileManager.resetForLevel();
+        powerUpManager.resetForLevel();
+
         levelManager.startLevel(newLevel, panelWidth);
         gameOverlay.startLevelIntro();
 
@@ -114,10 +127,16 @@ public class GameEngine {
 
     private void updateLevelEntering(int panelWidth, int panelHeight) {
 
-        projectileManager.update(panelWidth, panelHeight);
-        levelManager.updateEnteringEnemies();
+        projectileManager.update(panelWidth, panelHeight, isFreezeActive());
 
-        score += collisionManager.checkBulletEnemyCollisions(panelWidth, clock.now());
+        if (!isFreezeActive()) {
+            levelManager.updateEnteringEnemies();
+        }
+
+        score += collisionManager.
+                checkBulletEnemyCollisions(panelWidth, clock.now());
+
+        updatePowerUps(panelHeight);
 
         if (enterBossTransition()) {
             return;
@@ -144,24 +163,26 @@ public class GameEngine {
 
     private void updateRunning(int panelWidth, int panelHeight) {
 
-        levelManager.updateRunningEnemies(panelWidth, clock.now());
+        if (!isFreezeActive()) {
+            levelManager.updateRunningEnemies(panelWidth, clock.now());
 
-        Boss boss = levelManager.getBoss();
+            Boss boss = levelManager.getBoss();
 
-        long attackInterval =
-                levelManager.getCurrentEnemyAttackInterval();
+            long attackInterval =
+                    levelManager.getCurrentEnemyAttackInterval();
 
-        if (boss != null) {
-            projectileManager.tryFireBossAttack(boss, attackInterval);
-        } else {
-            projectileManager.tryDropEnemyEgg(
-                    levelManager.getEnemies(),
-                    attackInterval,
-                    panelHeight
-            );
+            if (boss != null) {
+                projectileManager.tryFireBossAttack(boss, attackInterval);
+            } else {
+                projectileManager.tryDropEnemyEgg(
+                        levelManager.getEnemies(),
+                        attackInterval,
+                        panelHeight
+                );
+            }
         }
 
-        projectileManager.update(panelWidth, panelHeight);
+        projectileManager.update(panelWidth, panelHeight, isFreezeActive());
 
         score += collisionManager
                 .checkBulletEnemyCollisions(panelWidth, clock.now());
@@ -170,8 +191,9 @@ public class GameEngine {
             return;
         }
 
-        collisionManager.checkEnemyPlayerCollisions(panelWidth);
-        collisionManager.checkEggPlayerCollisions();
+        updatePowerUps(panelHeight);
+
+        checkPlayerCollisions(panelWidth);
         levelManager.removeEscapedEnemies(panelHeight);
 
         if (!playerManager.isExploding()) {
@@ -218,6 +240,32 @@ public class GameEngine {
         state = GameState.BOSS_TRANSITION;
 
         return true;
+    }
+
+    private void updatePowerUps(int panelHeight) {
+        powerUpManager.update(panelHeight);
+
+        if (!playerManager.canCollectPowerUps()) {
+            return;
+        }
+
+        for (PowerUpType type : powerUpManager.collectPowerUps(
+                playerManager.getBounds())) {
+
+            applyPowerUp(type);
+        }
+    }
+
+    private void applyPowerUp(
+            PowerUpType type) {
+
+        switch (type) {
+            case ADD_FIRE -> projectileManager.addFire();
+            case RAPID_FIRE -> projectileManager.activateRapidFire();
+            case EXTRA_LIFE -> playerManager.addLife();
+            case SHIELD -> playerManager.activateShield();
+            case FREEZE -> freezeEndTime = clock.now() + FREEZE_DURATION;
+        }
     }
 
     private void checkLevelComplete(int panelWidth) {
@@ -277,6 +325,11 @@ public class GameEngine {
         state = stateBeforePause;
     }
 
+    private void resetPowerUpsAfterLifeLost() {
+        projectileManager.resetPowerUpsAfterLifeLost();
+        freezeEndTime = 0;
+    }
+
     private boolean canPause() {
         return state != null
                 && state != GameState.PAUSED
@@ -294,6 +347,14 @@ public class GameEngine {
     public boolean isGameFinished() {
         return state == GameState.GAME_OVER
                 || state == GameState.WIN;
+    }
+
+    private boolean isFreezeActive() {
+        return clock.now() < freezeEndTime;
+    }
+
+    private long getFreezeRemainingTime() {
+        return Math.max(0, freezeEndTime - clock.now());
     }
 
     public void pressKey(int keyCode) {
@@ -336,6 +397,8 @@ public class GameEngine {
 
         levelManager.draw(g, clock.now());
         projectileManager.draw(g);
+        powerUpManager.draw(g);
+        powerUpManager.draw(g);
 
         boolean forcePlayerVisible =
                 state == GameState.PAUSED
@@ -353,6 +416,15 @@ public class GameEngine {
                 projectileManager.getBulletCount(),
                 levelManager.getEnemyCount(),
                 levelManager.getActiveCellCount()
+        );
+
+        gameOverlay.drawPowerUpStatus(
+                g,
+                panelWidth,
+                projectileManager.getFireLevel(),
+                projectileManager.getRapidFireRemainingTime(),
+                playerManager.getShieldRemainingTime(),
+                getFreezeRemainingTime()
         );
 
         Boss boss = levelManager.getBoss();
@@ -373,5 +445,18 @@ public class GameEngine {
                 panelHeight,
                 levelManager.getCurrentLevel()
         );
+    }
+
+    private void checkPlayerCollisions(int panelWidth) {
+        int livesBeforeCollision = playerManager.getLives();
+
+        collisionManager.checkEnemyPlayerCollisions(panelWidth);
+        collisionManager.checkEggPlayerCollisions();
+
+        int livesAfterCollision = playerManager.getLives();
+
+        if (livesAfterCollision < livesBeforeCollision) {
+            resetPowerUpsAfterLifeLost();
+        }
     }
 }

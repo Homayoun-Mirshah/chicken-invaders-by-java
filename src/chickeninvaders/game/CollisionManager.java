@@ -12,15 +12,18 @@ public class CollisionManager {
     private final PlayerManager playerManager;
     private final ProjectileManager projectileManager;
     private final LevelManager levelManager;
+    private final PowerUpManager powerUpManager;
 
     public CollisionManager(
             PlayerManager playerManager,
             ProjectileManager projectileManager,
-            LevelManager levelManager) {
+            LevelManager levelManager,
+            PowerUpManager powerUpManager) {
 
         this.playerManager = playerManager;
         this.projectileManager = projectileManager;
         this.levelManager = levelManager;
+        this.powerUpManager = powerUpManager;
     }
 
     public int checkBulletEnemyCollisions(int panelWidth, long currentTime) {
@@ -63,6 +66,8 @@ public class CollisionManager {
                 }
 
                 if (enemy.isDead()) {
+                    powerUpManager.trySpawnFromEnemy(enemy);
+
                     earnedScore +=
                             levelManager.defeatEnemy(j, true, panelWidth);
                 }

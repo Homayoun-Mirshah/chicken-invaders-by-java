@@ -28,7 +28,7 @@ public class LevelManager {
     private static final int GRID_ROWS = 5;
     private static final int GRID_COLUMNS = 8;
     private static final int GRID_START_X = 120;
-    private static final int GRID_START_Y = 40;
+    private static final int GRID_START_Y = 80;
     private static final int GRID_HORIZONTAL_GAP = 70;
     private static final int GRID_VERTICAL_GAP = 60;
     private static final int FAST_SHIFT_SPEED = 3;

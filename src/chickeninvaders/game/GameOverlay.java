@@ -504,4 +504,45 @@ public class GameOverlay {
         g.setColor(textColor);
         g.drawString(text, x, y);
     }
+
+    public void drawPowerUpStatus(Graphics g,
+                                  int panelWidth,
+                                  int fireLevel,
+                                  long rapidFireRemaining,
+                                  long shieldRemaining,
+                                  long freezeRemaining) {
+
+        Font oldFont = g.getFont();
+
+        g.setFont(hudFont);
+        g.setColor(Color.WHITE);
+
+        int x = panelWidth - 190;
+        int y = 25;
+
+        g.drawString("Fire: x" + fireLevel, x, y);
+
+        if (rapidFireRemaining > 0) {
+            y += 25;
+            g.drawString("Rapid: " + formatSeconds(rapidFireRemaining) + "s", x, y);
+        }
+
+        if (shieldRemaining > 0) {
+            y += 25;
+            g.drawString("Shield: " + formatSeconds(shieldRemaining) + "s", x, y);
+        }
+
+        if (freezeRemaining > 0) {
+            y += 25;
+            g.drawString("Freeze: " + formatSeconds(freezeRemaining) + "s", x, y);
+        }
+
+        g.setFont(oldFont);
+    }
+
+    private String formatSeconds(long milliseconds) {
+        double seconds = milliseconds / 1000.0;
+
+        return String.format("%.1f", seconds);
+    }
 }
