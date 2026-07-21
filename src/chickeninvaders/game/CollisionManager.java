@@ -1,5 +1,6 @@
 package chickeninvaders.game;
 
+import chickeninvaders.entities.Boss;
 import chickeninvaders.entities.Bullet;
 import chickeninvaders.entities.Egg;
 import chickeninvaders.entities.Enemy;
@@ -22,7 +23,7 @@ public class CollisionManager {
         this.levelManager = levelManager;
     }
 
-    public int checkBulletEnemyCollisions(int panelWidth) {
+    public int checkBulletEnemyCollisions(int panelWidth, long currentTime) {
 
         List<Bullet> bullets = projectileManager.getBullets();
         List<Enemy> enemies = levelManager.getEnemies();
@@ -44,8 +45,26 @@ public class CollisionManager {
                 enemy.takeDamage(1);
                 bullets.remove(i);
 
+                if (enemy instanceof Boss boss) {
+
+                    if (boss.isDead()) {
+                        levelManager.startBossDeathTransition(currentTime);
+
+                        return earnedScore;
+                    }
+
+                    if (boss.shouldStartEnrageTransition()) {
+                        levelManager.startBossEnrageTransition(currentTime);
+
+                        return earnedScore;
+                    }
+
+                    break;
+                }
+
                 if (enemy.isDead()) {
-                    earnedScore += levelManager.defeatEnemy(j, true, panelWidth);
+                    earnedScore +=
+                            levelManager.defeatEnemy(j, true, panelWidth);
                 }
 
                 break;

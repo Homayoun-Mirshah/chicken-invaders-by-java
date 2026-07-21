@@ -5,7 +5,8 @@ public record LevelConfig(int initialCellCounter,
                           int dropDistance,
                           long eggDropInterval,
                           long fastShiftInterval,
-                          int clearBonus) {
+                          int clearBonus,
+                          boolean bossLevel) {
 
     public static LevelConfig forLevel(int level) {
         if (level == 1) {
@@ -15,7 +16,8 @@ public record LevelConfig(int initialCellCounter,
                     20,
                     3000,
                     0,
-                    200
+                    200,
+                    false
             );
         }
 
@@ -26,7 +28,8 @@ public record LevelConfig(int initialCellCounter,
                     20,
                     2000,
                     3000,
-                    200
+                    200,
+                    false
             );
         }
 
@@ -37,7 +40,20 @@ public record LevelConfig(int initialCellCounter,
                     25,
                     1500,
                     0,
-                    200
+                    200,
+                    false
+            );
+        }
+
+        if (level == 4) {
+            return new LevelConfig(
+                    0,
+                    1.5,
+                    0,
+                    1500,
+                    0,
+                    0,
+                    true
             );
         }
 
