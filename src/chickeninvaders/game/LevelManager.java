@@ -8,6 +8,16 @@ import java.util.List;
 import java.util.Random;
 
 public class LevelManager {
+
+    private enum BossTransition {
+        NONE,
+        ENRAGE,
+        DEATH
+    }
+
+    private static final long BOSS_EXPLOSION_DELAY = 400;
+    private static final long SMALL_EXPLOSION_GAP = 380;
+
     private static final int ENEMY_EDGE_MARGIN = 20;
 
     private static final int INITIAL_HORIZONTAL_OFFSET = 400;
@@ -27,6 +37,10 @@ public class LevelManager {
 
     private final List<Enemy> enemies;
     private final List<Enemy> initialEnemies;
+    private final List<Explosion> bossExplosions;
+
+    private Boss boss;
+    private BossTransition bossTransition;
 
     private LevelConfig levelConfig;
     private Cell[][] cellGrid;
@@ -47,9 +61,12 @@ public class LevelManager {
         random = new Random();
         enemies = new ArrayList<>();
         initialEnemies = new ArrayList<>();
+
+        bossExplosions = new ArrayList<>();
+        bossTransition = BossTransition.NONE;
     }
 
-    public void startLevel(int newLevel) {
+    public void startLevel(int newLevel, int panelWidth) {
 
         currentLevel = newLevel;
         levelConfig = LevelConfig.forLevel(currentLevel);
@@ -60,6 +77,7 @@ public class LevelManager {
 
         shiftingFastEnemy = null;
         shiftingOtherEnemy = null;
+        boss = null;
 
         lastFastShiftTime = 0;
         fastShiftTimerStarted = false;
@@ -67,9 +85,17 @@ public class LevelManager {
         enemies.clear();
         initialEnemies.clear();
 
-        cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
+        bossExplosions.clear();
+        bossTransition = BossTransition.NONE;
 
-        createEnemiesForCurrentLevel();
+        if (levelConfig.bossLevel()) {
+            cellGrid = null;
+            createBossLevel(panelWidth);
+        } else {
+            cellGrid = new Cell[GRID_ROWS][GRID_COLUMNS];
+
+            createEnemiesForCurrentLevel();
+        }
     }
 
     private void createEnemiesForCurrentLevel() {
@@ -111,6 +137,19 @@ public class LevelManager {
                 initialEnemies.add(enemy);
             }
         }
+    }
+
+    private void createBossLevel(int panelWidth) {
+        if (currentLevel == 4) {
+            boss = new BossLevel4(panelWidth, levelConfig.horizontalSpeed());
+            enemies.add(boss);
+
+            return;
+        }
+
+        throw new IllegalArgumentException(
+                "This level is not a Boss level: " + currentLevel
+        );
     }
 
     private int getInitialSpawnX(Cell cell) {
@@ -208,12 +247,23 @@ public class LevelManager {
     }
 
     public void updateEnteringEnemies() {
+
+        if (boss != null) {
+            boss.updateEntrance();
+            return;
+        }
+
         for (Enemy enemy : enemies) {
             enemy.update();
         }
     }
 
     public void updateRunningEnemies(int panelWidth, long currentTime) {
+
+        if (boss != null) {
+            boss.updateBoss(panelWidth);
+            return;
+        }
 
         if (enemies.isEmpty()) {
             return;
@@ -268,6 +318,11 @@ public class LevelManager {
     }
 
     public boolean initialEntranceFinished() {
+
+        if (boss != null) {
+            return boss.isEntranceFinished();
+        }
+
         for (int i = initialEnemies.size() - 1; i >= 0; i--) {
             Enemy enemy = initialEnemies.get(i);
 
@@ -413,6 +468,10 @@ public class LevelManager {
         enemies.remove(enemyIndex);
         initialEnemies.remove(enemy);
 
+        if (enemy == boss) {
+            boss = null;
+        }
+
         if (cell == null) {
             return earnedScore;
         }
@@ -432,7 +491,7 @@ public class LevelManager {
         for (int i = enemies.size() - 1; i >= 0; i--) {
             Enemy enemy = enemies.get(i);
 
-            if (!enemy.isOutOfScreen(panelHeight)) {
+            if (enemy.isBoss() || !enemy.isOutOfScreen(panelHeight)) {
                 continue;
             }
 
@@ -478,16 +537,33 @@ public class LevelManager {
     }
 
     public boolean isLevelComplete() {
+        if (levelConfig.bossLevel()) {
+            return boss == null;
+        }
+
         return getActiveCellCount() == 0;
     }
 
     public boolean isPerfectClear() {
+        if (levelConfig.bossLevel()) {
+            return false;
+        }
+
         return isLevelComplete() && escapedEnemyCount == 0;
     }
 
-    public void draw(Graphics g) {
+    public void draw(Graphics g, long currentTime) {
+
         for (Enemy enemy : enemies) {
+            if (enemy == boss && shouldHideBoss(currentTime)) {
+                continue;
+            }
+
             enemy.draw(g);
+        }
+
+        for (Explosion explosion : bossExplosions) {
+            explosion.draw(g, currentTime);
         }
     }
 
@@ -508,6 +584,10 @@ public class LevelManager {
     }
 
     public int getActiveCellCount() {
+        if (cellGrid == null) {
+            return 0;
+        }
+
         int activeCellCount = 0;
 
         for (Cell[] row : cellGrid) {
@@ -527,5 +607,182 @@ public class LevelManager {
 
     public int getClearBonus() {
         return levelConfig.clearBonus();
+    }
+
+    public boolean isBossLevel() {
+        return levelConfig != null
+                && levelConfig.bossLevel();
+    }
+
+    Boss getBoss() {
+        return boss;
+    }
+
+    public long getCurrentEnemyAttackInterval() {
+        long normalInterval = levelConfig.eggDropInterval();
+
+        if (boss == null) {
+            return normalInterval;
+        }
+
+        return boss.getAttackInterval(normalInterval);
+    }
+
+    public void startBossEnrageTransition(long currentTime) {
+
+        if (boss == null
+                || bossTransition != BossTransition.NONE
+                || !boss.shouldStartEnrageTransition()) {
+
+            return;
+        }
+
+        bossTransition = BossTransition.ENRAGE;
+
+        bossExplosions.clear();
+
+        int leftExplosionX =
+                boss.getX() + boss.getWidth() / 3;
+
+        int rightExplosionX =
+                boss.getX() + boss.getWidth() * 2 / 3;
+
+        int upperExplosionY =
+                boss.getY() + boss.getHeight() / 3;
+
+        int lowerExplosionX =
+                boss.getX() + boss.getWidth() / 2;
+
+        int lowerExplosionY =
+                boss.getY() + boss.getHeight() * 2 / 3;
+
+        long firstExplosionTime =
+                currentTime + BOSS_EXPLOSION_DELAY;
+
+        long secondExplosionTime =
+                firstExplosionTime + SMALL_EXPLOSION_GAP;
+
+        long thirdExplosionTime =
+                secondExplosionTime + SMALL_EXPLOSION_GAP;
+
+        bossExplosions.add(
+                Explosion.createBossFirstPhase(
+                        leftExplosionX,
+                        upperExplosionY,
+                        firstExplosionTime
+                )
+        );
+
+        bossExplosions.add(
+                Explosion.createBossFirstPhase(
+                        rightExplosionX,
+                        upperExplosionY,
+                        secondExplosionTime
+                )
+        );
+
+        bossExplosions.add(
+                Explosion.createBossFirstPhase(
+                        lowerExplosionX,
+                        lowerExplosionY,
+                        thirdExplosionTime
+                )
+        );
+    }
+
+    public void startBossDeathTransition(long currentTime) {
+
+        if (boss == null || bossTransition != BossTransition.NONE) {
+            return;
+        }
+
+        bossTransition = BossTransition.DEATH;
+
+        bossExplosions.clear();
+
+        int explosionCenterX =
+                boss.getX() + boss.getWidth() / 2;
+
+        int explosionCenterY =
+                boss.getY() + boss.getHeight() / 2;
+
+        bossExplosions.add(
+                Explosion.createBossFinalPhase(
+                        explosionCenterX,
+                        explosionCenterY,
+                        currentTime + BOSS_EXPLOSION_DELAY
+                )
+        );
+    }
+
+    public int completeBossTransition() {
+
+        if (bossTransition == BossTransition.ENRAGE) {
+
+            if (boss != null) {
+                boss.activateEnragedMode();
+            }
+
+            bossExplosions.clear();
+            bossTransition = BossTransition.NONE;
+
+            return 0;
+        }
+
+        if (bossTransition== BossTransition.DEATH) {
+            int earnedScore = 0;
+
+            if (boss != null) {
+                earnedScore = boss.getScoreValue();
+                enemies.remove(boss);
+                boss = null;
+            }
+
+            bossExplosions.clear();
+            bossTransition = BossTransition.NONE;
+
+            return earnedScore;
+        }
+
+        return 0;
+    }
+
+    public boolean isBossTransitionActive() {
+        return bossTransition != BossTransition.NONE;
+    }
+
+    public boolean isBossDeathTransition() {
+        return bossTransition == BossTransition.DEATH;
+    }
+
+    public boolean isBossTransitionFinished(long currentTime) {
+
+        if (bossTransition == BossTransition.NONE) {
+            return false;
+        }
+
+        for (Explosion explosion : bossExplosions) {
+            if (!explosion.isFinished(currentTime)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean shouldHideBoss(long currentTime) {
+        if (bossTransition != BossTransition.DEATH) {
+            return false;
+        }
+
+        for (Explosion explosion : bossExplosions) {
+            if (explosion.isFinalExplosion()
+                    && explosion.isFadeInFinished(currentTime)) {
+
+                return true;
+            }
+        }
+
+        return false;
     }
 }

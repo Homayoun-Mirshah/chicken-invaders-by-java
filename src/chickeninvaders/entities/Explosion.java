@@ -96,7 +96,50 @@ public class Explosion {
         );
     }
 
+    public static Explosion createBossFirstPhase(
+            int centerX,
+            int centerY,
+            long startTime) {
+
+        return new Explosion(
+                NORMAL_IMAGE,
+                centerX,
+                centerY,
+                95,
+                95,
+                120,
+                260,
+                180,
+                false,
+                startTime
+        );
+    }
+
+    public static Explosion createBossFinalPhase(
+            int centerX,
+            int centerY,
+            long startTime) {
+
+        return new Explosion(
+                FINAL_IMAGE,
+                centerX,
+                centerY,
+                270,
+                270,
+                300,
+                700,
+                450,
+                true,
+                startTime
+        );
+    }
+
     public void draw(Graphics g, long currentTime) {
+
+        if (currentTime < startTime) {
+            return;
+        }
+
         float alpha = calculateAlpha(currentTime);
 
         Graphics2D g2 = (Graphics2D) g.create();

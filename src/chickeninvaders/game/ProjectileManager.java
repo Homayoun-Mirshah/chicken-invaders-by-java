@@ -91,6 +91,11 @@ public class ProjectileManager {
         List<Enemy> readyEnemies = new ArrayList<>();
 
         for (Enemy enemy : enemies) {
+
+            if (enemy.isBoss()) {
+                continue;
+            }
+
             boolean isInsideScreen = enemy.getY() >= 0
                     && enemy.getY() + enemy.getHeight() <= panelHeight;
 
@@ -116,7 +121,7 @@ public class ProjectileManager {
 
         if (selectedEnemy instanceof ZigzagEnemy) {
             eggs.add(
-                    new ZigzagEgg(eggX, eggY, NORMAL_EGG_SPEED)
+                    new ZigzagEgg(eggX, eggY, 0, NORMAL_EGG_SPEED)
             );
 
         } else {
@@ -124,6 +129,22 @@ public class ProjectileManager {
                     new Egg(eggX, eggY, 0, NORMAL_EGG_SPEED)
             );
         }
+
+        lastEggDropTime = currentTime;
+    }
+
+    public void tryFireBossAttack(Boss boss, long attackInterval) {
+        if (boss == null) {
+            return;
+        }
+
+        long currentTime = clock.now();
+
+        if (currentTime - lastEggDropTime < attackInterval) {
+            return;
+        }
+
+        eggs.addAll(boss.createAttackEggs());
 
         lastEggDropTime = currentTime;
     }
@@ -177,5 +198,9 @@ public class ProjectileManager {
 
     public int getBulletCount() {
         return bullets.size();
+    }
+
+    public boolean hasActiveProjectiles() {
+        return !bullets.isEmpty() || !eggs.isEmpty();
     }
 }

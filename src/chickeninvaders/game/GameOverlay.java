@@ -2,12 +2,7 @@ package chickeninvaders.game;
 
 import chickeninvaders.util.FontManager;
 
-import java.awt.AlphaComposite;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
+import java.awt.*;
 
 public class GameOverlay {
     private static final long LEVEL_INTRO_DURATION = 2500;
@@ -106,6 +101,11 @@ public class GameOverlay {
 
         if (state == GameState.LEVEL_INTRO) {
             drawLevelIntro(g, panelWidth, panelHeight, level);
+            return;
+        }
+
+        if (state == GameState.LEVEL_COMPLETE) {
+            drawBossDefeated(g, panelWidth, panelHeight);
             return;
         }
 
@@ -314,6 +314,167 @@ public class GameOverlay {
         g.setFont(oldFont);
     }
 
+    public void drawBossHealthBar(Graphics g,
+                                  int panelWidth,
+                                  int currentHp,
+                                  int maxHp) {
+
+        if (maxHp <= 0) {
+            return;
+        }
+
+        double healthRatio = (double) currentHp / maxHp;
+
+        healthRatio = Math.clamp(healthRatio, 0, 1);
+
+        int barWidth = 360;
+        int barHeight = 24;
+
+        int barX = (panelWidth - barWidth) / 2;
+        int barY = barHeight - 5;
+
+        int filledWidth =
+                (int) Math.round(barWidth * healthRatio);
+
+        int red = (int) Math.round(255 * (1 - healthRatio));
+
+        int green = (int) Math.round(255 * healthRatio);
+
+        Font oldFont = g.getFont();
+
+        g.setFont(hudFont);
+        g.setColor(Color.WHITE);
+
+        g.drawString("BOSS  " + currentHp + " / " + maxHp, barX, barY);
+        g.setColor(new Color(40, 40, 40));
+
+        g.fillRoundRect(
+                barX,
+                barHeight,
+                barWidth,
+                barHeight,
+                12,
+                12
+        );
+
+        g.setColor(new Color(red, green, 40));
+
+        g.fillRoundRect(
+                barX,
+                barHeight,
+                filledWidth,
+                barHeight,
+                12,
+                12
+        );
+
+        g.setColor(Color.WHITE);
+
+        g.drawRoundRect(
+                barX,
+                barHeight,
+                barWidth,
+                barHeight,
+                12,
+                12
+        );
+
+        g.setFont(oldFont);
+    }
+
+    private void drawBossDefeated(Graphics g,
+                                  int panelWidth,
+                                  int panelHeight) {
+
+        Graphics2D g2 = (Graphics2D) g.create();
+
+        g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+        );
+
+        int bandHeight = 220;
+        int bandY = (panelHeight - bandHeight) / 2;
+
+        float[] gradientPositions = {
+                0.0f,
+                0.18f,
+                0.50f,
+                0.82f,
+                1.0f
+        };
+
+        Color[] gradientColors = {
+                new Color(5, 5, 8, 0),
+                new Color(5, 5, 8, 190),
+                new Color(3, 3, 6, 245),
+                new Color(5, 5, 8, 190),
+                new Color(5, 5, 8, 0)
+        };
+
+        LinearGradientPaint bandPaint =
+                new LinearGradientPaint(
+                        0,
+                        bandY,
+                        0,
+                        bandY + bandHeight,
+                        gradientPositions,
+                        gradientColors
+                );
+
+        g2.setPaint(bandPaint);
+
+        g2.fillRect(0, bandY, panelWidth, bandHeight);
+
+        g2.setColor(new Color(150, 112, 58, 115));
+        g2.fillRect(0, bandY + 28, panelWidth, 1);
+        g2.fillRect(0, bandY + bandHeight - 29, panelWidth, 1);
+
+        Font oldFont = g2.getFont();
+
+        Font bossTitleFont =
+                largeFont.deriveFont(Font.PLAIN, 44f);
+
+        Font defeatedFont =
+                largeFont.deriveFont(Font.PLAIN, 52f);
+
+        g2.setFont(bossTitleFont);
+
+        drawCenteredShadowedString(
+                g2,
+                "THE FEATHERED TYRANT",
+                panelWidth,
+                bandY + 85,
+                new Color(190, 190, 190),
+                new Color(0, 0, 0, 220)
+        );
+
+        g2.setFont(defeatedFont);
+
+        drawCenteredShadowedString(
+                g2,
+                "VANQUISHED",
+                panelWidth,
+                bandY + 143,
+                new Color(181, 137, 72),
+                new Color(0, 0, 0, 230)
+        );
+
+        g2.setFont(mediumFont);
+
+        drawCenteredShadowedString(
+                g2,
+                "The galaxy draws breath once more.",
+                panelWidth,
+                bandY + 184,
+                new Color(175, 175, 175),
+                new Color(0, 0, 0, 210)
+        );
+
+        g2.setFont(oldFont);
+        g2.dispose();
+    }
+
     private void drawCenteredString(Graphics g,
                                     String text,
                                     int panelWidth,
@@ -323,6 +484,24 @@ public class GameOverlay {
 
         int x = (panelWidth - metrics.stringWidth(text)) / 2;
 
+        g.drawString(text, x, y);
+    }
+
+    private void drawCenteredShadowedString(Graphics g,
+                                            String text,
+                                            int panelWidth,
+                                            int y,
+                                            Color textColor,
+                                            Color shadowColor) {
+
+        FontMetrics metrics = g.getFontMetrics();
+
+        int x = (panelWidth - metrics.stringWidth(text)) / 2;
+
+        g.setColor(shadowColor);
+        g.drawString(text, x + 3, y + 3);
+
+        g.setColor(textColor);
         g.drawString(text, x, y);
     }
 }
