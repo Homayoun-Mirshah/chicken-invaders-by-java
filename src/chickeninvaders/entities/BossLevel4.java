@@ -30,7 +30,7 @@ public class BossLevel4 extends Boss {
 
     private static final double EGG_SPEED = 4.0;
     private static final double ENRAGED_MOVE_MULTIPLIER = 2;
-    private static final double ENRAGED_ATTACK_INTERVAL_MULTIPLIER = 0.30;
+    private static final double ENRAGED_ATTACK_INTERVAL_MULTIPLIER = 0.3;
 
     private static final BufferedImage IMAGE =
             AssetManager.loadImage(

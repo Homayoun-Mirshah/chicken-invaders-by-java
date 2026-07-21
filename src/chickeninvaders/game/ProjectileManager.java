@@ -10,13 +10,21 @@ public class ProjectileManager {
     private static final long DEFAULT_FIRE_COOLDOWN = 300;
     private static final double NORMAL_EGG_SPEED = 4;
 
+    private static final long RAPID_FIRE_COOLDOWN = 100;
+    private static final long RAPID_FIRE_DURATION = 8_000;
+    private static final int DEFAULT_FIRE_LEVEL = 1;
+    private static final int MAX_FIRE_LEVEL = 3;
+    private static final int BULLET_SPACING = 18;
+
     private final GameClock clock;
     private final InputState inputState;
 
     private final List<Bullet> bullets;
     private final List<Egg> eggs;
 
-    private long fireCooldown;
+    private int fireLevel;
+
+    private long rapidFireEndTime;
     private long lastShotTime;
     private long lastEggDropTime;
 
@@ -29,14 +37,14 @@ public class ProjectileManager {
         bullets = new ArrayList<>();
         eggs = new ArrayList<>();
 
-        fireCooldown = DEFAULT_FIRE_COOLDOWN;
     }
 
     public void startNewGame() {
         bullets.clear();
         eggs.clear();
 
-        fireCooldown = DEFAULT_FIRE_COOLDOWN;
+        fireLevel = DEFAULT_FIRE_LEVEL;
+        rapidFireEndTime = 0;
         lastShotTime = 0;
         lastEggDropTime = 0;
     }
@@ -51,23 +59,42 @@ public class ProjectileManager {
         lastEggDropTime = 0;
     }
 
+    public void resetPowerUpsAfterLifeLost() {
+        fireLevel = DEFAULT_FIRE_LEVEL;
+        rapidFireEndTime = 0;
+    }
+
     public void handlePlayerShooting(PlayerManager playerManager) {
         if (!inputState.isShooting() || !playerManager.canShoot()) {
             return;
         }
 
         long currentTime = clock.now();
+        long currentCooldown =
+                isRapidFireActive() ? RAPID_FIRE_COOLDOWN : DEFAULT_FIRE_COOLDOWN;
 
-        if (currentTime - lastShotTime < fireCooldown) {
+        if (currentTime - lastShotTime < currentCooldown) {
             return;
         }
 
-        int bulletX = playerManager.getCenterX() - Bullet.getWidth() / 2;
-        int bulletY = playerManager.getTopY() - Bullet.getHeight() / 2;
-
-        bullets.add(new Bullet(bulletX, bulletY));
+        addPlayerBullets(playerManager);
 
         lastShotTime = currentTime;
+    }
+
+    private void addPlayerBullets(PlayerManager playerManager) {
+
+        int totalSpread = (fireLevel - 1) * BULLET_SPACING;
+        int firstBulletCenterX = playerManager.getCenterX() - totalSpread / 2;
+
+        int bulletY = playerManager.getTopY() - Bullet.getHeight() / 2;
+
+        for (int i = 0; i < fireLevel; i++) {
+            int bulletCenterX = firstBulletCenterX + i * BULLET_SPACING;
+            int bulletX = bulletCenterX - Bullet.getWidth() / 2;
+
+            bullets.add(new Bullet(bulletX, bulletY));
+        }
     }
 
     public void startEnemyAttackTimer() {
@@ -149,9 +176,22 @@ public class ProjectileManager {
         lastEggDropTime = currentTime;
     }
 
-    public void update(int panelWidth, int panelHeight) {
+    public void update(int panelWidth,
+                       int panelHeight,
+                       boolean freezeEggs) {
+
         updateBullets();
-        updateEggs(panelWidth, panelHeight);
+
+        if (!freezeEggs) {
+            updateEggs(panelWidth, panelHeight);
+        }
+    }
+
+    public void update(int panelWidth, int panelHeight) {
+        update(panelWidth,
+                panelHeight,
+                false
+        );
     }
 
     private void updateBullets() {
@@ -186,6 +226,28 @@ public class ProjectileManager {
         for (Egg egg : eggs) {
             egg.draw(g);
         }
+    }
+
+    public void addFire() {
+        if (fireLevel < MAX_FIRE_LEVEL) {
+            fireLevel++;
+        }
+    }
+
+    public void activateRapidFire() {
+        rapidFireEndTime = clock.now() + RAPID_FIRE_DURATION;
+    }
+
+    public boolean isRapidFireActive() {
+        return clock.now() < rapidFireEndTime;
+    }
+
+    public long getRapidFireRemainingTime() {
+        return Math.max(0, rapidFireEndTime - clock.now());
+    }
+
+    public int getFireLevel() {
+        return fireLevel;
     }
 
     List<Bullet> getBullets() {
